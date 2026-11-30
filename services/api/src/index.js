@@ -4,7 +4,7 @@ import { logger } from './config/logger.js';
 import { db } from './config/db.js';
 
 const server = app.listen(env.PORT, () => {
-  logger.info(`🚀 Core API running on port ${env.PORT} in ${env.NODE_ENV} mode`);
+  logger.info(`🚀 API service running on port ${env.PORT} in ${env.NODE_ENV} mode`);
 });
 
 const shutdown = async () => {

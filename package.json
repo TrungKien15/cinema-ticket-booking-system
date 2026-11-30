@@ -8,13 +8,14 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -p \"[{name}]\" -n \"WEB,CORE,PAY,NOTI\" -c \"cyan,magenta,yellow,green\" \"npm run dev:web\" \"npm run dev:core\" \"npm run dev:payment\" \"npm run dev:notification\"",
+    "dev": "concurrently -k -p \"[{name}]\" -n \"WEB,API,PAY,NOTI\" -c \"cyan,magenta,yellow,green\" \"npm run dev:web\" \"npm run dev:api\" \"npm run dev:payment\" \"npm run dev:notification\"",
     "dev:web": "npm run dev --workspace=web",
-    "dev:core": "npm run dev --workspace=@cinema/core-api",
+    "dev:api": "npm run dev --workspace=@cinema/api",
     "dev:payment": "npm run dev --workspace=@cinema/payment-api",
     "dev:notification": "npm run dev --workspace=@cinema/notification-api",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:coverage": "npm run test:coverage --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",

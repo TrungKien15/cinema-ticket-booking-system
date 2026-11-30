@@ -33,7 +33,7 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Invalid environment variables for Core API:');
+  console.error('❌ Invalid environment variables for API:');
   console.error(JSON.stringify(parsed.error.format(), null, 2));
   process.exit(1);
 }

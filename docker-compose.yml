@@ -32,11 +32,11 @@ services:
     volumes:
       - mailpit_data:/data
 
-  core-api:
+  api:
     build:
       context: .
-      dockerfile: services/core-api/Dockerfile
-    container_name: cinema_core_api
+      dockerfile: services/api/Dockerfile
+    container_name: cinema_api
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -66,7 +66,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-cinema_user}:${POSTGRES_PASSWORD:-cinema_pass_change_me}@postgres:5432/cinema_payment
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace_with_internal_service_api_key}
       WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-replace_with_webhook_hmac_secret_key}
-      CORE_API_URL: http://core-api:4001/api/v1
+      CORE_API_URL: http://api:4001/api/v1
     ports:
       - "4002:4002"
     depends_on:
@@ -103,7 +103,7 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - core-api
+      - api
       - payment-api
 
 volumes:

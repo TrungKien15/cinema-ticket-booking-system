@@ -130,10 +130,10 @@ export function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-sm text-slate-800">Core API</span>
+              <span className="font-semibold text-sm text-slate-800">services/api</span>
               {getStatusBadge(servicesStatus.core)}
             </div>
-            <p className="text-xs text-slate-500 font-mono">Port 4001 • Auth, Movies, Seats</p>
+            <p className="text-xs text-slate-500 font-mono">Port 4001 • Dịch vụ lõi, Auth, Movies</p>
           </div>
 
           <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50 space-y-2">

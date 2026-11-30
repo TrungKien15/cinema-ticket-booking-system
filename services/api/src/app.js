@@ -34,12 +34,40 @@ app.use(
   })
 );
 
+// Health check endpoint
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ok',
-    service: 'core-api',
+    service: 'api',
     timestamp: new Date().toISOString(),
   });
+});
+
+// SSR endpoint for shareable movie pages (Open Graph meta tags for Facebook/Zalo/Telegram bots)
+// As specified in Section 2.3: "SSR chỉ dùng cho trang chia sẻ"
+app.get('/share/movies/:id', (req, res) => {
+  const { id } = req.params;
+  const clientUrl = `http://localhost:5173/movies/${encodeURIComponent(id)}`;
+
+  const html = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đặt Vé Xem Phim - Cinema Booking System</title>
+  <meta property="og:title" content="Đặt vé xem phim trực tuyến | Cinema Booking" />
+  <meta property="og:description" content="Xem lịch chiếu, chọn ghế VIP và đặt vé xem phim giá tốt tại chuỗi rạp toàn quốc." />
+  <meta property="og:type" content="video.movie" />
+  <meta property="og:url" content="${req.protocol}://${req.get('host')}/share/movies/${id}" />
+  <meta http-equiv="refresh" content="0; url=${clientUrl}" />
+</head>
+<body>
+  <p>Đang chuyển hướng tới trang chi tiết phim... <a href="${clientUrl}">Bấm vào đây nếu không tự chuyển hướng</a>.</p>
+</body>
+</html>`;
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.status(200).send(html);
 });
 
 // 404 handler

@@ -8,11 +8,11 @@ Hệ thống đặt vé xem phim trực tuyến cho chuỗi rạp chiếu phim t
 
 Hệ thống được tổ chức theo mô hình **Monorepo** với kiến trúc hướng dịch vụ (Service-Oriented Architecture):
 
-- **`apps/web`**: Single Page Application (SPA) xây dựng bằng **React 19**, **Vite**, **Tailwind CSS 4**, **React Router 7 (Data Router)**, và **TanStack Query 5**.
-- **`services/core-api`** (Port `4001`): Quản lý rạp, phòng chiếu, phim, lịch chiếu, ghế, tài khoản người dùng và xác thực JWT/Refresh token.
+- **`apps/web`**: Single Page Application (SPA) xây dựng bằng **React 19**, **Vite**, **Tailwind CSS 4**, **React Router 8 (Data Router)**, và **TanStack Query 5**.
+- **`services/api`** (Port `4001`): Dịch vụ lõi (Core API) quản lý rạp, phòng chiếu, phim, lịch chiếu, ghế, tài khoản người dùng, xác thực JWT/Refresh token và endpoint SSR cho trang chia sẻ (`GET /share/movies/:id`).
 - **`services/payment-api`** (Port `4002`): Dịch vụ giả lập thanh toán, xử lý webhook và chữ ký số HMAC.
 - **`services/notification-api`** (Port `4003`): Gửi vé điện tử mã QR, thông báo qua email sử dụng Mailpit giả lập.
-- **`packages/shared`**: Khai báo enum vai trò, DTOs và Zod schemas dùng chung giữa Frontend và các Backend services.
+- **`packages/shared`**: Khai báo enum vai trò, DTOs và Zod 4 schemas dùng chung giữa Frontend và các Backend services.
 - **`docker`**: Docker Compose orchestrating PostgreSQL 17 và Mailpit server.
 
 ---
@@ -57,18 +57,21 @@ npm run dev
 Hoặc chạy riêng lẻ từng dịch vụ khi cần:
 ```bash
 npm run dev:web           # Chạy riêng React SPA (http://localhost:5173)
-npm run dev:core          # Chạy riêng Core API (http://localhost:4001)
+npm run dev:api           # Chạy riêng Dịch vụ lõi (http://localhost:4001)
 npm run dev:payment       # Chạy riêng Payment API (http://localhost:4002)
 npm run dev:notification  # Chạy riêng Notification API (http://localhost:4003)
 ```
 
 ---
 
-## 🧪 Kiểm thử (Testing) & Kiểm tra chuẩn code (Linting)
+## 🧪 Kiểm thử (Testing) & Kiểm tra độ bao phủ (Coverage)
 
 ```bash
 # Chạy toàn bộ unit test & integration test trong toàn repo
 npm test
+
+# Chạy kiểm tra độ bao phủ mã nguồn (Coverage >= 60% cho services/api)
+npm run test:coverage
 
 # Chạy linter kiểm tra cú pháp và chất lượng mã nguồn
 npm run lint
@@ -84,7 +87,7 @@ npm audit
 | Dịch vụ | Cổng (Port) | Địa chỉ cục bộ | Mô tả |
 | :--- | :--- | :--- | :--- |
 | **Web SPA** | `5173` | http://localhost:5173 | Giao diện khách hàng và quản trị |
-| **Core API** | `4001` | http://localhost:4001/health | Nghiệp vụ chính & Xác thực |
+| **API (Lõi)** | `4001` | http://localhost:4001/health | Nghiệp vụ chính, Xác thực & SSR share |
 | **Payment API** | `4002` | http://localhost:4002/health | Giả lập cổng thanh toán |
 | **Notification API** | `4003` | http://localhost:4003/health | Gửi mail vé QR |
 | **PostgreSQL 17** | `5432` | localhost:5432 | 3 Database độc lập |
@@ -95,4 +98,5 @@ npm audit
 
 ## 🔒 Quy ước Git & Phân công
 - Mọi thành viên tạo nhánh từ `dev` theo cú pháp: `feature/<tên-tính-năng>` hoặc `fix/<tên-lỗi>`.
+- Tuân thủ quy tắc Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - Tạo Pull Request vào nhánh `dev`, hệ thống CI (`.github/workflows/ci.yml`) sẽ tự động chạy kiểm thử trước khi merge.
