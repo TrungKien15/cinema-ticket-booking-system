@@ -1,1 +1,98 @@
-# cinema-ticket-booking-system
+# Cinema Ticket Booking System 🎬🎟️
+
+Hệ thống đặt vé xem phim trực tuyến cho chuỗi rạp chiếu phim tại Việt Nam. Đồ án môn học Phát triển ứng dụng Web.
+
+---
+
+## 🏛️ Kiến trúc hệ thống (SOA)
+
+Hệ thống được tổ chức theo mô hình **Monorepo** với kiến trúc hướng dịch vụ (Service-Oriented Architecture):
+
+- **`apps/web`**: Single Page Application (SPA) xây dựng bằng **React 19**, **Vite**, **Tailwind CSS 4**, **React Router 7 (Data Router)**, và **TanStack Query 5**.
+- **`services/core-api`** (Port `4001`): Quản lý rạp, phòng chiếu, phim, lịch chiếu, ghế, tài khoản người dùng và xác thực JWT/Refresh token.
+- **`services/payment-api`** (Port `4002`): Dịch vụ giả lập thanh toán, xử lý webhook và chữ ký số HMAC.
+- **`services/notification-api`** (Port `4003`): Gửi vé điện tử mã QR, thông báo qua email sử dụng Mailpit giả lập.
+- **`packages/shared`**: Khai báo enum vai trò, DTOs và Zod schemas dùng chung giữa Frontend và các Backend services.
+- **`docker`**: Docker Compose orchestrating PostgreSQL 17 và Mailpit server.
+
+---
+
+## ⚙️ Yêu cầu môi trường (Prerequisites)
+
+- **Node.js**: Phiên bản `22.x LTS` trở lên (`node -v`)
+- **npm**: Phiên bản `10.x` trở lên
+- **Docker & Docker Compose**: Để chạy PostgreSQL 17 và Mailpit
+
+---
+
+## 🚀 Hướng dẫn cài đặt & Khởi chạy (Quickstart)
+
+### 1. Chuẩn bị biến môi trường
+Sao chép file `.env.example` thành `.env`:
+```bash
+cp .env.example .env
+```
+
+### 2. Cài đặt toàn bộ dependencies (Monorepo)
+Tại thư mục gốc dự án:
+```bash
+npm install
+```
+
+### 3. Khởi động CSDL và Mail Server (Docker)
+Chạy PostgreSQL 17 và Mailpit dưới nền:
+```bash
+npm run docker:up
+# Hoặc: docker compose up -d postgres mailpit
+```
+- **Postgres**: `localhost:5432` (Tự động khởi tạo 3 CSDL: `cinema_core`, `cinema_payment`, `cinema_notification`)
+- **Mailpit Web UI**: `http://localhost:8025` (Xem các email gửi đi)
+
+### 4. Chạy toàn bộ ứng dụng ở chế độ phát triển
+Chỉ với 1 lệnh duy nhất để chạy song song cả Front-end và 3 Back-end services:
+```bash
+npm run dev
+```
+
+Hoặc chạy riêng lẻ từng dịch vụ khi cần:
+```bash
+npm run dev:web           # Chạy riêng React SPA (http://localhost:5173)
+npm run dev:core          # Chạy riêng Core API (http://localhost:4001)
+npm run dev:payment       # Chạy riêng Payment API (http://localhost:4002)
+npm run dev:notification  # Chạy riêng Notification API (http://localhost:4003)
+```
+
+---
+
+## 🧪 Kiểm thử (Testing) & Kiểm tra chuẩn code (Linting)
+
+```bash
+# Chạy toàn bộ unit test & integration test trong toàn repo
+npm test
+
+# Chạy linter kiểm tra cú pháp và chất lượng mã nguồn
+npm run lint
+
+# Kiểm tra bảo mật các gói phụ thuộc
+npm audit
+```
+
+---
+
+## 📋 Danh sách cổng & Dịch vụ
+
+| Dịch vụ | Cổng (Port) | Địa chỉ cục bộ | Mô tả |
+| :--- | :--- | :--- | :--- |
+| **Web SPA** | `5173` | http://localhost:5173 | Giao diện khách hàng và quản trị |
+| **Core API** | `4001` | http://localhost:4001/health | Nghiệp vụ chính & Xác thực |
+| **Payment API** | `4002` | http://localhost:4002/health | Giả lập cổng thanh toán |
+| **Notification API** | `4003` | http://localhost:4003/health | Gửi mail vé QR |
+| **PostgreSQL 17** | `5432` | localhost:5432 | 3 Database độc lập |
+| **Mailpit Web** | `8025` | http://localhost:8025 | Hộp thư giả lập cho email |
+| **Mailpit SMTP** | `1025` | localhost:1025 | Cổng SMTP gửi email |
+
+---
+
+## 🔒 Quy ước Git & Phân công
+- Mọi thành viên tạo nhánh từ `dev` theo cú pháp: `feature/<tên-tính-năng>` hoặc `fix/<tên-lỗi>`.
+- Tạo Pull Request vào nhánh `dev`, hệ thống CI (`.github/workflows/ci.yml`) sẽ tự động chạy kiểm thử trước khi merge.

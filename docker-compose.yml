@@ -1,0 +1,111 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: cinema_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cinema_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cinema_pass_change_me}
+      POSTGRES_DB: cinema_core
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cinema_user} -d cinema_core"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cinema_mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025" # SMTP port
+      - "8025:8025" # Web UI port
+    environment:
+      MP_DATA_DIR: /data
+      MP_MAX_MESSAGES: 5000
+    volumes:
+      - mailpit_data:/data
+
+  core-api:
+    build:
+      context: .
+      dockerfile: services/core-api/Dockerfile
+    container_name: cinema_core_api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema_user}:${POSTGRES_PASSWORD:-cinema_pass_change_me}@postgres:5432/cinema_core
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-replace_with_random_32_bytes_secret_key_1}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-replace_with_random_32_bytes_secret_key_2}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace_with_internal_service_api_key}
+      WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-replace_with_webhook_hmac_secret_key}
+      PAYMENT_API_URL: http://payment-api:4002/api/v1
+      NOTIFICATION_API_URL: http://notification-api:4003/api/v1
+    ports:
+      - "4001:4001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  payment-api:
+    build:
+      context: .
+      dockerfile: services/payment-api/Dockerfile
+    container_name: cinema_payment_api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4002
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema_user}:${POSTGRES_PASSWORD:-cinema_pass_change_me}@postgres:5432/cinema_payment
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace_with_internal_service_api_key}
+      WEBHOOK_HMAC_SECRET: ${WEBHOOK_HMAC_SECRET:-replace_with_webhook_hmac_secret_key}
+      CORE_API_URL: http://core-api:4001/api/v1
+    ports:
+      - "4002:4002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  notification-api:
+    build:
+      context: .
+      dockerfile: services/notification-api/Dockerfile
+    container_name: cinema_notification_api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4003
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cinema_user}:${POSTGRES_PASSWORD:-cinema_pass_change_me}@postgres:5432/cinema_notification
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-replace_with_internal_service_api_key}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    ports:
+      - "4003:4003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: cinema_web
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - core-api
+      - payment-api
+
+volumes:
+  postgres_data:
+  mailpit_data:
