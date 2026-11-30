@@ -1,0 +1,5 @@
+﻿{
+  "name": "cinema-ticket-booking-system",
+  "private": true,
+  "workspaces": ["apps/*", "services/*", "packages/*"]
+}
