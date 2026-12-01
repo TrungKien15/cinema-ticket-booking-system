@@ -6,13 +6,25 @@ export function cn(...inputs) {
 }
 
 /**
- * Format currency in VND as per requirements (e.g. 95.000 đ)
+ * Format currency in VND as per requirements (e.g. 95.000 ₫)
  */
 export function formatCurrencyVND(amount) {
   return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
   }).format(amount);
+}
+
+/**
+ * Format date in Asia/Ho_Chi_Minh timezone (e.g. 20/12/2026)
+ */
+export function formatDateVN(date) {
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(date));
 }
 
 /**
