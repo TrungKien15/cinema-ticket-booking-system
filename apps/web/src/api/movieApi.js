@@ -43,6 +43,28 @@ export async function getMovies(filters = {}) {
   }
 }
 
+export async function searchMovies(query, limit = 6) {
+  const trimmed = (query || '').trim();
+  if (trimmed.length < 2) {
+    return [];
+  }
+
+  if (USE_MOCK) {
+    return filterMockMovies({ q: trimmed }).slice(0, limit);
+  }
+
+  try {
+    const params = new URLSearchParams({ q: trimmed, limit: String(limit) });
+    const res = await apiRequest(`/movies/search?${params.toString()}`);
+    return (res?.data ?? res).slice(0, limit);
+  } catch (err) {
+    if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
+      return filterMockMovies({ q: trimmed }).slice(0, limit);
+    }
+    throw err;
+  }
+}
+
 export function moviesQueryOptions(filters = {}) {
   return queryOptions({
     queryKey: ['movies', filters],
@@ -52,4 +74,18 @@ export function moviesQueryOptions(filters = {}) {
 
 export function useMovies(filters = {}) {
   return useQuery(moviesQueryOptions(filters));
+}
+
+export function searchMoviesQueryOptions(query) {
+  const normalized = (query || '').trim();
+  return queryOptions({
+    queryKey: ['movies', 'search', normalized],
+    queryFn: () => searchMovies(normalized),
+    enabled: normalized.length >= 2,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useSearchMovies(query) {
+  return useQuery(searchMoviesQueryOptions(query));
 }
