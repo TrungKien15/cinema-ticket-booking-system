@@ -6,6 +6,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <RootLayout />,
+    hydrateFallbackElement: <p role="status" className="p-6 text-sm text-slate-600">Đang tải trang…</p>,
     children: [
       {
         index: true,
@@ -31,12 +32,15 @@ export const router = createBrowserRouter([
       },
       {
         path: 'login',
-        element: (
-          <div className="bg-white p-8 rounded-xl border border-slate-200 text-center">
-            <h2 className="text-xl font-bold">Đăng nhập</h2>
-            <p className="text-slate-500 mt-2">Trang đăng nhập thành viên / quản trị viên.</p>
-          </div>
-        ),
+        lazy: async () => ({ Component: (await import('../features/auth/LoginPage')).LoginPage }),
+      },
+      {
+        path: 'register',
+        lazy: async () => ({ Component: (await import('../features/auth/RegisterPage')).RegisterPage }),
+      },
+      {
+        path: 'verify-email',
+        lazy: async () => ({ Component: (await import('../features/auth/VerifyEmailPage')).VerifyEmailPage }),
       },
     ],
   },

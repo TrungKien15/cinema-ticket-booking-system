@@ -1,0 +1,55 @@
+const apiBaseUrl = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_CORE_API_URL ||
+  'http://localhost:4001/api/v1'
+).replace(/\/+$/, '');
+
+const unavailable = 'Chưa thể kết nối dịch vụ xác thực. Vui lòng thử lại sau.';
+
+// Provisional contract for the core API handoff. Email links open /verify-email?token=….
+async function authRequest(action, data, getErrorMessage) {
+  const response = await fetch(`${apiBaseUrl}/auth/${action}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  }).catch(() => {
+    throw new Error(unavailable);
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (response.status === 429) {
+    throw new Error('Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.');
+  }
+  if (!response.ok || payload?.success !== true) {
+    throw new Error(getErrorMessage(response.status, payload?.error?.code) ?? unavailable);
+  }
+
+  return payload.data;
+}
+
+export async function login(credentials) {
+  const session = await authRequest('login', credentials, (status, code) => {
+    if (code === 'EMAIL_NOT_VERIFIED') return 'Vui lòng xác thực email trước khi đăng nhập.';
+    if (status === 401) return 'Email hoặc mật khẩu không đúng.';
+  });
+  if (typeof session?.accessToken !== 'string' || !session.accessToken.trim()) {
+    throw new Error(unavailable);
+  }
+  return session.accessToken;
+}
+
+export function registerAccount(account) {
+  return authRequest('register', account, (status) => {
+    if (status === 409) return 'Email này đã có tài khoản. Bạn có thể đăng nhập.';
+    if (status === 400 || status === 422) return 'Vui lòng kiểm tra lại thông tin đăng ký.';
+  });
+}
+
+export function verifyEmail(token) {
+  return authRequest('verify-email', { token }, (status) => {
+    if ([400, 404, 410, 422].includes(status)) {
+      return 'Liên kết xác thực đã hết hạn hoặc không hợp lệ.';
+    }
+  });
+}
