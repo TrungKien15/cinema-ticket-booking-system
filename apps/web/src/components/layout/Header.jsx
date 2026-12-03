@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { Film, Menu, Search, Ticket, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchAutocomplete } from '@/features/movies/SearchAutocomplete';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -14,17 +14,8 @@ const NAV_ITEMS = [
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
-  const navigate = useNavigate();
 
-  const handleQuickSearch = (e) => {
-    e.preventDefault();
-    const trimmed = searchTerm.trim();
-    if (!trimmed) {
-      navigate('/movies');
-    } else {
-      navigate(`/movies?q=${encodeURIComponent(trimmed)}`);
-    }
+  const closeMobilePanels = () => {
     setMobileSearchOpen(false);
     setMobileMenuOpen(false);
   };
@@ -64,25 +55,14 @@ export function Header() {
           ))}
         </nav>
 
-        {/* Compact search + auth (Desktop & Tablet) */}
+        {/* Compact autocomplete search + auth (Desktop & Tablet) */}
         <div className="hidden items-center gap-3 md:flex">
-          <form onSubmit={handleQuickSearch} className="relative w-48 lg:w-64" role="search">
-            <label htmlFor="header-movie-search" className="sr-only">
-              Tìm kiếm phim
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              aria-hidden="true"
-            />
-            <Input
-              id="header-movie-search"
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm phim, diễn viên..."
-              className="h-9 pl-9 pr-3 text-sm bg-slate-50"
-            />
-          </form>
+          <SearchAutocomplete
+            variant="compact"
+            inputId="header-movie-search"
+            placeholder="Tìm phim, diễn viên..."
+            className="w-48 lg:w-64"
+          />
 
           <Link to="/login">
             <Button size="sm" className="gap-1.5">
@@ -125,25 +105,15 @@ export function Header() {
         </div>
       </div>
 
-      {/* Mobile collapsible search */}
+      {/* Mobile collapsible autocomplete search */}
       {mobileSearchOpen && (
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
-          <form onSubmit={handleQuickSearch} className="flex items-center gap-2" role="search">
-            <label htmlFor="mobile-movie-search" className="sr-only">
-              Tìm kiếm phim
-            </label>
-            <Input
-              id="mobile-movie-search"
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Nhập tên phim, diễn viên..."
-              className="h-10 flex-1"
-            />
-            <Button type="submit" size="default">
-              Tìm
-            </Button>
-          </form>
+          <SearchAutocomplete
+            variant="compact"
+            inputId="mobile-movie-search"
+            placeholder="Nhập tên phim, diễn viên..."
+            onNavigate={closeMobilePanels}
+          />
         </div>
       )}
 

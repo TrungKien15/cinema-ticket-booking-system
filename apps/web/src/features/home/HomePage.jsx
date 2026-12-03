@@ -1,9 +1,8 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Armchair, QrCode, Search, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Armchair, QrCode, ShieldCheck } from 'lucide-react';
 import { useMovies } from '@/api/movieApi';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchAutocomplete } from '@/features/movies/SearchAutocomplete';
 import { HeroBanner } from './HeroBanner';
 import { MovieSection } from './MovieSection';
 
@@ -27,48 +26,21 @@ const HIGHLIGHTS = [
 
 export function HomePage() {
   const { data: movies = [], isLoading, isError, refetch } = useMovies();
-  const [quickQuery, setQuickQuery] = useState('');
-  const navigate = useNavigate();
-
   const featuredMovies = movies.filter((m) => m.featured);
-
-  const handleQuickSearch = (e) => {
-    e.preventDefault();
-    const trimmed = quickQuery.trim();
-    navigate(trimmed ? `/movies?q=${encodeURIComponent(trimmed)}` : '/movies');
-  };
 
   return (
     <div className="space-y-8 sm:space-y-10">
       <HeroBanner featuredMovies={featuredMovies.length > 0 ? featuredMovies : movies.slice(0, 3)} />
 
-      {/* Quick search strip (Autocomplete will plug in here in Ng1.2) */}
       <section
         aria-label="Tìm kiếm phim nhanh"
         className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
       >
-        <form onSubmit={handleQuickSearch} className="flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1">
-            <label htmlFor="home-movie-search" className="sr-only">
-              Tìm phim, đạo diễn hoặc diễn viên
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              aria-hidden="true"
-            />
-            <Input
-              id="home-movie-search"
-              type="search"
-              value={quickQuery}
-              onChange={(e) => setQuickQuery(e.target.value)}
-              placeholder="Tìm tên phim, thể loại hoặc diễn viên..."
-              className="pl-9"
-            />
-          </div>
-          <Button type="submit" className="w-full sm:w-auto">
-            Tìm phim & lịch chiếu
-          </Button>
-        </form>
+        <SearchAutocomplete
+          variant="inline"
+          inputId="home-movie-search"
+          placeholder="Tìm tên phim, thể loại hoặc diễn viên..."
+        />
       </section>
 
       {isError ? (
