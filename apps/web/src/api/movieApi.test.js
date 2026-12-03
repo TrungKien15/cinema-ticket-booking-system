@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getMovies } from './movieApi';
+import { getMovies, searchMovies } from './movieApi';
 
 describe('movieApi.getMovies', () => {
   it('returns all movies when no filters provided', async () => {
@@ -50,5 +50,26 @@ describe('movieApi.getMovies', () => {
 
     const empty = await getMovies({ status: 'now_showing', q: 'Avatar' });
     expect(empty).toHaveLength(0);
+  });
+});
+
+describe('movieApi.searchMovies', () => {
+  it('returns empty array when query has fewer than 2 characters', async () => {
+    expect(await searchMovies('')).toEqual([]);
+    expect(await searchMovies('a')).toEqual([]);
+    expect(await searchMovies('  ')).toEqual([]);
+  });
+
+  it('finds movies by title or actor and respects limit', async () => {
+    const byActor = await searchMovies('Thái Hòa');
+    expect(byActor).toHaveLength(1);
+    expect(byActor[0].id).toBe('mov-001');
+
+    const limited = await searchMovies('a', 2);
+    expect(limited).toEqual([]);
+
+    const multi = await searchMovies('Gia đình', 2);
+    expect(multi.length).toBeLessThanOrEqual(2);
+    expect(multi.length).toBeGreaterThan(0);
   });
 });

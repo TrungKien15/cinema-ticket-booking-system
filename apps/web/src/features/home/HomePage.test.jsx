@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { HeroBanner } from './HeroBanner';
 import { MovieCard } from './MovieCard';
@@ -65,10 +66,16 @@ describe('HomePage & Layout components', () => {
   });
 
   it('toggles mobile navigation and mobile search in Header', () => {
+    const testQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
     render(
-      <MemoryRouter>
-        <Header />
-      </MemoryRouter>
+      <QueryClientProvider client={testQueryClient}>
+        <MemoryRouter>
+          <Header />
+        </MemoryRouter>
+      </QueryClientProvider>
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
