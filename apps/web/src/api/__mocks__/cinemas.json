@@ -1,0 +1,26 @@
+[
+  {
+    "id": "11111111-1111-4111-8111-111111111101",
+    "name": "CinemaHub Nguyễn Văn Cừ",
+    "slug": "cinemahub-nguyen-van-cu",
+    "address": "227 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh",
+    "city": "TP. Hồ Chí Minh",
+    "phone": "02838354266"
+  },
+  {
+    "id": "11111111-1111-4111-8111-111111111103",
+    "name": "CinemaHub Thủ Đức",
+    "slug": "cinemahub-thu-duc",
+    "address": "216 Võ Văn Ngân, Bình Thọ, TP. Thủ Đức, TP. Hồ Chí Minh",
+    "city": "TP. Hồ Chí Minh",
+    "phone": "02838961234"
+  },
+  {
+    "id": "11111111-1111-4111-8111-111111111102",
+    "name": "CinemaHub Cầu Giấy",
+    "slug": "cinemahub-cau-giay",
+    "address": "241 Xuân Thủy, Dịch Vọng Hậu, Cầu Giấy, Hà Nội",
+    "city": "Hà Nội",
+    "phone": "02437548899"
+  }
+]
