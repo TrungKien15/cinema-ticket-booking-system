@@ -48,6 +48,14 @@ npm run docker:up
 - **Postgres**: `localhost:5432` (Tự động khởi tạo 3 CSDL: `cinema_core`, `cinema_payment`, `cinema_notification`)
 - **Mailpit Web UI**: `http://localhost:8025` (Xem các email gửi đi)
 
+Để gửi email thử qua Nodemailer, chạy từ thư mục gốc sau khi Mailpit khởi động:
+
+```bash
+npm run mail:smoke --workspace=@cinema/notification-api
+```
+
+Mở [Mailpit Web UI](http://localhost:8025) và chọn thư **[Kh1.2] Kiểm tra SMTP Cinema Ticket**. Khi chạy Node trên máy host, SMTP mặc định là `localhost:1025`. Trong Docker Compose, Notification API dùng `mailpit:1025`.
+
 ### 4. Chạy toàn bộ ứng dụng ở chế độ phát triển
 Chỉ với 1 lệnh duy nhất để chạy song song cả Front-end và 3 Back-end services:
 ```bash
