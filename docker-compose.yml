@@ -60,6 +60,7 @@ services:
       dockerfile: services/payment-api/Dockerfile
     container_name: cinema_payment_api
     restart: unless-stopped
+    command: ["sh", "-c", "npm run migrate:latest --workspace=@cinema/payment-api && npm run start --workspace=@cinema/payment-api"]
     environment:
       NODE_ENV: production
       PORT: 4002
