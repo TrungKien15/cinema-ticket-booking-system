@@ -100,3 +100,16 @@ npm audit
 - Mọi thành viên tạo nhánh từ `dev` theo cú pháp: `feature/<tên-tính-năng>` hoặc `fix/<tên-lỗi>`.
 - Tuân thủ quy tắc Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - Tạo Pull Request vào nhánh `dev`, hệ thống CI (`.github/workflows/ci.yml`) sẽ tự động chạy kiểm thử trước khi merge.
+
+---
+
+## 👤 Tài khoản Demo (Dữ liệu mẫu Seed)
+
+Sau khi chạy `npm run migrate:latest --workspace=@cinema/api` và `npm run seed:run --workspace=@cinema/api`, mật khẩu mặc định cho tất cả tài khoản demo là `Cinema@2026`:
+
+| Vai trò | Email | Phạm vi |
+| :--- | :--- | :--- |
+| **Admin** | `admin@cinema.vn` | Toàn hệ thống |
+| **Manager** | `manager.hcm@cinema.vn` | Cụm rạp CinemaHub Nguyễn Văn Cừ |
+| **Staff** | `staff.hcm@cinema.vn` | Cụm rạp CinemaHub Nguyễn Văn Cừ (Soát vé) |
+| **Customer** | `customer@cinema.vn` | Khách hàng thành viên |
