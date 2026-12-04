@@ -1,12 +1,43 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { apiRequest, USE_MOCK } from './client';
+import { apiRequest, ApiError, USE_MOCK } from './client';
 import mockMovies from './__mocks__/movies.json';
 
-function filterMockMovies({ status, q } = {}) {
-  let items = [...mockMovies];
+function normalizeMovie(movie) {
+  if (!movie) return null;
+  const rawCast = movie.cast;
+  const cast = Array.isArray(rawCast)
+    ? rawCast
+    : typeof rawCast === 'string'
+      ? rawCast
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
 
-  if (status) {
-    items = items.filter((m) => m.status === status);
+  const status = movie.status === 'coming_soon' ? 'upcoming' : movie.status;
+
+  return {
+    ...movie,
+    status,
+    cast,
+    durationMinutes: movie.durationMinutes ?? movie.duration_minutes,
+    ageRating: movie.ageRating ?? movie.age_rating,
+    releaseDate: movie.releaseDate ?? movie.release_date,
+    posterUrl: movie.posterUrl ?? movie.poster_url,
+    trailerUrl: movie.trailerUrl ?? movie.trailer_url,
+    synopsis: movie.synopsis ?? movie.description ?? '',
+    genres: movie.genres ?? [],
+    formats: movie.formats ?? ['2D'],
+    basePrice: movie.basePrice ?? movie.base_price_vnd ?? 95000,
+  };
+}
+
+function filterMockMovies({ status, q } = {}) {
+  let items = mockMovies.map(normalizeMovie);
+
+  if (status && status !== 'all') {
+    const normalizedStatus = status === 'coming_soon' ? 'upcoming' : status;
+    items = items.filter((m) => m.status === normalizedStatus);
   }
 
   if (q && q.trim()) {
@@ -14,7 +45,7 @@ function filterMockMovies({ status, q } = {}) {
     items = items.filter(
       (m) =>
         m.title.toLowerCase().includes(keyword) ||
-        m.director.toLowerCase().includes(keyword) ||
+        (m.director || '').toLowerCase().includes(keyword) ||
         m.cast.some((actor) => actor.toLowerCase().includes(keyword)) ||
         m.genres.some((genre) => genre.toLowerCase().includes(keyword))
     );
@@ -30,14 +61,40 @@ export async function getMovies(filters = {}) {
 
   try {
     const params = new URLSearchParams();
-    if (filters.status) params.set('status', filters.status);
+    if (filters.status && filters.status !== 'all') params.set('status', filters.status);
     if (filters.q) params.set('q', filters.q);
     const qs = params.toString();
     const res = await apiRequest(`/movies${qs ? `?${qs}` : ''}`);
-    return res?.data ?? res;
+    const list = res?.data ?? res;
+    return Array.isArray(list) ? list.map(normalizeMovie) : [];
   } catch (err) {
     if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
       return filterMockMovies(filters);
+    }
+    throw err;
+  }
+}
+
+export async function getMovieById(movieId) {
+  if (USE_MOCK) {
+    const found = mockMovies.find((m) => m.id === movieId || m.slug === movieId);
+    if (!found) {
+      throw new ApiError('Không tìm thấy phim yêu cầu.', 404, 'MOVIE_NOT_FOUND');
+    }
+    return normalizeMovie(found);
+  }
+
+  try {
+    const res = await apiRequest(`/movies/${encodeURIComponent(movieId)}`);
+    return normalizeMovie(res?.data ?? res);
+  } catch (err) {
+    if (
+      err?.status !== 404 &&
+      import.meta.env.DEV &&
+      import.meta.env.VITE_USE_MOCK !== 'false'
+    ) {
+      const found = mockMovies.find((m) => m.id === movieId || m.slug === movieId);
+      if (found) return normalizeMovie(found);
     }
     throw err;
   }
@@ -56,7 +113,8 @@ export async function searchMovies(query, limit = 6) {
   try {
     const params = new URLSearchParams({ q: trimmed, limit: String(limit) });
     const res = await apiRequest(`/movies/search?${params.toString()}`);
-    return (res?.data ?? res).slice(0, limit);
+    const list = res?.data ?? res;
+    return (Array.isArray(list) ? list : []).slice(0, limit).map(normalizeMovie);
   } catch (err) {
     if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
       return filterMockMovies({ q: trimmed }).slice(0, limit);
@@ -74,6 +132,18 @@ export function moviesQueryOptions(filters = {}) {
 
 export function useMovies(filters = {}) {
   return useQuery(moviesQueryOptions(filters));
+}
+
+export function movieQueryOptions(movieId) {
+  return queryOptions({
+    queryKey: ['movies', 'detail', movieId],
+    queryFn: () => getMovieById(movieId),
+    enabled: Boolean(movieId),
+  });
+}
+
+export function useMovie(movieId) {
+  return useQuery(movieQueryOptions(movieId));
 }
 
 export function searchMoviesQueryOptions(query) {
