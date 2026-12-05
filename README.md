@@ -48,6 +48,14 @@ npm run docker:up
 - **Postgres**: `localhost:5432` (Tự động khởi tạo 3 CSDL: `cinema_core`, `cinema_payment`, `cinema_notification`)
 - **Mailpit Web UI**: `http://localhost:8025` (Xem các email gửi đi)
 
+Để gửi email thử qua Nodemailer, chạy từ thư mục gốc sau khi Mailpit khởi động:
+
+```bash
+npm run mail:smoke --workspace=@cinema/notification-api
+```
+
+Mở [Mailpit Web UI](http://localhost:8025) và chọn thư **[Kh1.2] Kiểm tra SMTP Cinema Ticket**. Khi chạy Node trên máy host, SMTP mặc định là `localhost:1025`. Trong Docker Compose, Notification API dùng `mailpit:1025`.
+
 ### 4. Chạy toàn bộ ứng dụng ở chế độ phát triển
 Chỉ với 1 lệnh duy nhất để chạy song song cả Front-end và 3 Back-end services:
 ```bash
@@ -100,3 +108,16 @@ npm audit
 - Mọi thành viên tạo nhánh từ `dev` theo cú pháp: `feature/<tên-tính-năng>` hoặc `fix/<tên-lỗi>`.
 - Tuân thủ quy tắc Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
 - Tạo Pull Request vào nhánh `dev`, hệ thống CI (`.github/workflows/ci.yml`) sẽ tự động chạy kiểm thử trước khi merge.
+
+---
+
+## 👤 Tài khoản Demo (Dữ liệu mẫu Seed)
+
+Sau khi chạy `npm run migrate:latest --workspace=@cinema/api` và `npm run seed:run --workspace=@cinema/api`, mật khẩu mặc định cho tất cả tài khoản demo là `Cinema@2026`:
+
+| Vai trò | Email | Phạm vi |
+| :--- | :--- | :--- |
+| **Admin** | `admin@cinema.vn` | Toàn hệ thống |
+| **Manager** | `manager.hcm@cinema.vn` | Cụm rạp CinemaHub Nguyễn Văn Cừ |
+| **Staff** | `staff.hcm@cinema.vn` | Cụm rạp CinemaHub Nguyễn Văn Cừ (Soát vé) |
+| **Customer** | `customer@cinema.vn` | Khách hàng thành viên |

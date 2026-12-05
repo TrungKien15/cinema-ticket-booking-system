@@ -12,6 +12,7 @@
     "seed:run": "knex seed:run"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@cinema/shared": "*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -23,12 +24,12 @@
     "pg": "^8.13.3",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
-    "zod": "^4.0.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^3.0.7",
+    "@vitest/coverage-v8": "^5.1.2",
     "pino-pretty": "^13.0.0",
     "supertest": "^7.0.0",
-    "vitest": "^3.0.7"
+    "vitest": "^5.1.2"
   }
 }

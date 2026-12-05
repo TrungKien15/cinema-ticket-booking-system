@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#451a03"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#g)"/>
+  <circle cx="320" cy="120" r="90" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="70" cy="460" r="110" fill="#ffffff" fill-opacity="0.06"/>
+  <rect x="24" y="24" width="54" height="28" rx="6" fill="#ffffff" fill-opacity="0.92"/>
+  <text x="51" y="43" font-family="sans-serif" font-size="14" font-weight="700" fill="#451a03" text-anchor="middle">T13</text>
+  <text x="200" y="295" font-family="sans-serif" font-size="30" font-weight="800" fill="#ffffff" text-anchor="middle">LẬT MẶT 8</text>
+  <text x="200" y="335" font-family="sans-serif" font-size="18" font-weight="500" fill="#e2e8f0" text-anchor="middle">Vòng Tay Nắng</text>
+  <rect x="120" y="520" width="160" height="4" rx="2" fill="#ffffff" fill-opacity="0.4"/>
+  <text x="200" y="555" font-family="sans-serif" font-size="12" letter-spacing="3" fill="#cbd5e1" text-anchor="middle">CINEMA BOOKING</text>
+</svg>

@@ -1,4 +1,3 @@
-import { transferableAbortController } from 'node:util';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
@@ -33,8 +32,6 @@ function expectRequest(path, data) {
 describe('Authentication routes', () => {
   beforeEach(() => {
     fetchMock.mockReset();
-    // React Router passes the signal to Node's Request in the jsdom environment.
-    vi.stubGlobal('AbortController', transferableAbortController);
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -55,9 +52,7 @@ describe('Authentication routes', () => {
   });
 
   it('signs in with the backend and shows the signed-in state', async () => {
-    fetchMock.mockImplementation(async (url) => url.endsWith('/health')
-      ? reply(200, { status: 'ok' })
-      : reply(200, { success: true, data: { accessToken: 'test-token' } }));
+    fetchMock.mockResolvedValue(reply(200, { success: true, data: { accessToken: 'test-token' } }));
     const form = await openPage('/login');
     fillLogin(form);
     fireEvent.click(form.getByRole('button', { name: 'Đăng nhập' }));
