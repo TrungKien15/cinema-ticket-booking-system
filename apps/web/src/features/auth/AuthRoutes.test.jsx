@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { router } from '@/routes';
@@ -114,9 +114,9 @@ describe('Authentication routes', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(form.getByRole('button', { name: 'Xác thực email' }));
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(await form.findByRole('status')).toHaveTextContent('Email đã được xác thực.');
+    expect(router.state.location.pathname).toBe('/login');
     expect(router.state.location.search).toBe('');
-    expect(form.getByRole('status')).toHaveTextContent('Email đã được xác thực.');
     expectRequest('verify-email', { token: 'email-token' });
   });
 
