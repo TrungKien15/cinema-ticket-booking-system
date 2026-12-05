@@ -32,6 +32,20 @@ jobs:
   test:
     name: Automated Tests
     runs-on: ubuntu-latest
+    services:
+      payment-postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cinema_test
+          POSTGRES_DB: cinema_payment_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U cinema_test -d cinema_payment_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -47,3 +61,5 @@ jobs:
 
       - name: Run tests
         run: npm test
+        env:
+          PAYMENT_DATABASE_TEST_URL: postgresql://cinema_test@localhost:${{ job.services.payment-postgres.ports[5432] }}/cinema_payment_test

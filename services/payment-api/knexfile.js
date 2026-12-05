@@ -1,34 +1,28 @@
 import { env } from './src/config/env.js';
 
-export default {
-  development: {
-    client: 'pg',
-    connection: env.DATABASE_URL,
-    pool: { min: 2, max: 10 },
-    migrations: {
-      directory: './src/db/migrations',
-    },
-    seeds: {
-      directory: './src/db/seeds',
+const config = {
+  client: 'pg',
+  connection: env.DATABASE_URL,
+  pool: {
+    min: 0,
+    max: 10,
+    afterCreate(connection, done) {
+      connection.query('SET statement_timeout = 5000', (error) => done(error, connection));
     },
   },
+  migrations: { directory: './src/db/migrations' },
+  seeds: { directory: './src/db/seeds' },
+};
+
+export default {
+  development: config,
   test: {
-    client: 'pg',
-    connection: process.env.DATABASE_TEST_URL || env.DATABASE_URL,
-    pool: { min: 2, max: 10 },
-    migrations: {
-      directory: './src/db/migrations',
-    },
-    seeds: {
-      directory: './src/db/seeds',
-    },
+    ...config,
+    connection: process.env.PAYMENT_DATABASE_TEST_URL || process.env.DATABASE_TEST_URL || env.DATABASE_URL,
   },
   production: {
-    client: 'pg',
-    connection: env.DATABASE_URL,
-    pool: { min: 2, max: 20 },
-    migrations: {
-      directory: './src/db/migrations',
-    },
+    ...config,
+    pool: { ...config.pool, max: 20 },
+    seeds: undefined,
   },
 };

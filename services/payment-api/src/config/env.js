@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 import { z } from 'zod';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 dotenv.config();
 
 const isTest = process.env.NODE_ENV === 'test';
@@ -14,7 +14,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(4002),
   DATABASE_URL: z.string().url().default('postgresql://cinema_user:cinema_pass_change_me@localhost:5432/cinema_payment'),
   INTERNAL_API_KEY: isTest
-    ? z.string().default('test_internal_api_key_12345')
+    ? z.string().min(16).default('test_internal_api_key_12345')
     : z.string().min(16),
   WEBHOOK_HMAC_SECRET: isTest
     ? z.string().default('test_webhook_hmac_secret_key_12345')

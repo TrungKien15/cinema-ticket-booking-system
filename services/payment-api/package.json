@@ -12,6 +12,7 @@
     "seed:run": "knex seed:run"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@cinema/shared": "*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
