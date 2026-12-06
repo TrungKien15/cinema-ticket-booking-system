@@ -1,7 +1,9 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getDateKeyVN, getTimeSlotVN } from '@/lib/utils';
-import { apiRequest, USE_MOCK } from './client';
+import { apiRequest, ApiError, USE_MOCK } from './client';
 import mockCinemas from './__mocks__/cinemas.json';
+import mockMovies from './__mocks__/movies.json';
+import mockSeatsData from './__mocks__/seats.json';
 import mockShowtimes from './__mocks__/showtimes.json';
 
 function normalizeShowtime(item) {
@@ -18,6 +20,64 @@ function normalizeShowtime(item) {
     basePriceVnd: item.basePriceVnd ?? item.base_price_vnd ?? 95000,
     availableSeats: item.availableSeats ?? item.available_seats ?? 0,
     totalSeats: item.totalSeats ?? item.total_seats ?? 0,
+  };
+}
+
+function normalizeSeat(seat) {
+  if (!seat) return null;
+  const rawStatus = seat.status || 'available';
+  const status = rawStatus === 'booked' ? 'sold' : rawStatus;
+
+  return {
+    id: seat.id,
+    rowLabel: seat.rowLabel ?? seat.row_label,
+    seatNumber: seat.seatNumber ?? seat.seat_number,
+    seatCode: seat.seatCode ?? seat.seat_code,
+    seatType: seat.seatType ?? seat.seat_type ?? 'standard',
+    blockIndex: seat.blockIndex ?? seat.block_index ?? 0,
+    status,
+    isHeldByMe: Boolean(seat.isHeldByMe ?? seat.is_held_by_me ?? false),
+    priceVnd: seat.priceVnd ?? seat.price_vnd ?? 95000,
+  };
+}
+
+function buildMockShowtimeDetail(showtimeId) {
+  const found = mockShowtimes.find((s) => s.id === showtimeId);
+  if (!found) {
+    throw new ApiError('Không tìm thấy suất chiếu yêu cầu.', 404, 'SHOWTIME_NOT_FOUND');
+  }
+  const st = normalizeShowtime(found);
+  const movie = mockMovies.find((m) => m.id === st.movieId) || null;
+  const cinema = mockCinemas.find((c) => c.id === st.cinemaId) || null;
+
+  return {
+    ...st,
+    movieTitle: movie?.title || 'Phim chiếu rạp',
+    moviePosterUrl: movie?.posterUrl || null,
+    movieDurationMinutes: movie?.durationMinutes || null,
+    movieAgeRating: movie?.ageRating || null,
+    cinemaAddress: cinema?.address || '',
+  };
+}
+
+function buildMockShowtimeSeats(showtimeId) {
+  const showtime = buildMockShowtimeDetail(showtimeId);
+  const multiplier = showtime.format === 'IMAX' ? 1.5 : showtime.format === '3D' ? 1.15 : 1;
+
+  const seats = mockSeatsData.seats.map((seat) => {
+    const normalized = normalizeSeat(seat);
+    const adjustedPrice = Math.round((normalized.priceVnd * multiplier) / 5000) * 5000;
+    return {
+      ...normalized,
+      priceVnd: adjustedPrice,
+    };
+  });
+
+  return {
+    showtimeId: showtime.id,
+    roomName: showtime.roomName || mockSeatsData.roomName,
+    aisleAfterCols: mockSeatsData.aisleAfterCols,
+    seats,
   };
 }
 
@@ -83,6 +143,58 @@ export async function getShowtimes(filters = {}) {
   }
 }
 
+export async function getShowtimeById(showtimeId) {
+  if (USE_MOCK) {
+    return buildMockShowtimeDetail(showtimeId);
+  }
+
+  try {
+    const res = await apiRequest(`/showtimes/${encodeURIComponent(showtimeId)}`);
+    return normalizeShowtime(res?.data ?? res);
+  } catch (err) {
+    if (
+      err?.status !== 404 &&
+      import.meta.env.DEV &&
+      import.meta.env.VITE_USE_MOCK !== 'false'
+    ) {
+      return buildMockShowtimeDetail(showtimeId);
+    }
+    throw err;
+  }
+}
+
+export async function getShowtimeSeats(showtimeId, holdToken) {
+  if (USE_MOCK) {
+    return buildMockShowtimeSeats(showtimeId);
+  }
+
+  try {
+    const params = new URLSearchParams();
+    if (holdToken) params.set('holdToken', holdToken);
+    const qs = params.toString();
+    const res = await apiRequest(
+      `/showtimes/${encodeURIComponent(showtimeId)}/seats${qs ? `?${qs}` : ''}`
+    );
+    const data = res?.data ?? res;
+    const rawSeats = Array.isArray(data) ? data : data?.seats || [];
+    return {
+      showtimeId,
+      roomName: data?.roomName ?? data?.room_name ?? '',
+      aisleAfterCols: data?.aisleAfterCols ?? data?.aisle_after_cols ?? null,
+      seats: rawSeats.map(normalizeSeat),
+    };
+  } catch (err) {
+    if (
+      err?.status !== 404 &&
+      import.meta.env.DEV &&
+      import.meta.env.VITE_USE_MOCK !== 'false'
+    ) {
+      return buildMockShowtimeSeats(showtimeId);
+    }
+    throw err;
+  }
+}
+
 export function cinemasQueryOptions() {
   return queryOptions({
     queryKey: ['cinemas'],
@@ -105,4 +217,34 @@ export function showtimesQueryOptions(filters = {}) {
 
 export function useShowtimes(filters = {}) {
   return useQuery(showtimesQueryOptions(filters));
+}
+
+export function showtimeQueryOptions(showtimeId) {
+  return queryOptions({
+    queryKey: ['showtime', showtimeId],
+    queryFn: () => getShowtimeById(showtimeId),
+    enabled: Boolean(showtimeId),
+  });
+}
+
+export function useShowtime(showtimeId) {
+  return useQuery(showtimeQueryOptions(showtimeId));
+}
+
+export function showtimeSeatsQueryOptions(showtimeId, holdToken = null) {
+  return queryOptions({
+    queryKey: ['showtime-seats', showtimeId, holdToken],
+    queryFn: () => getShowtimeSeats(showtimeId, holdToken),
+    enabled: Boolean(showtimeId),
+    staleTime: 0,
+  });
+}
+
+export function useShowtimeSeats(showtimeId, options = {}) {
+  const { holdToken = null, enabled = true, refetchInterval = false } = options;
+  return useQuery({
+    ...showtimeSeatsQueryOptions(showtimeId, holdToken),
+    enabled: Boolean(showtimeId) && enabled,
+    refetchInterval,
+  });
 }
