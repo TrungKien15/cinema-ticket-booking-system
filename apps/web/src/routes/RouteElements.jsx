@@ -13,6 +13,10 @@ const LazyMovieDetailPage = lazy(() =>
   import('@/features/movies/MovieDetailPage').then((m) => ({ default: m.MovieDetailPage }))
 );
 
+const LazyBookingPage = lazy(() =>
+  import('@/features/booking/BookingPage').then((m) => ({ default: m.BookingPage }))
+);
+
 export function RouteFallback() {
   return (
     <div className="space-y-4 py-6">
@@ -34,6 +38,14 @@ export function MovieDetailRoute() {
   return (
     <Suspense fallback={<RouteFallback />}>
       <LazyMovieDetailPage />
+    </Suspense>
+  );
+}
+
+export function BookingRoute() {
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <LazyBookingPage />
     </Suspense>
   );
 }
