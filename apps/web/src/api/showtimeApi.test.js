@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getCinemas, getShowtimes } from './showtimeApi';
+import { getCinemas, getShowtimeById, getShowtimes, getShowtimeSeats } from './showtimeApi';
 
 describe('showtimeApi', () => {
   it('returns seeded mock cinemas', async () => {
@@ -60,5 +60,17 @@ describe('showtimeApi', () => {
     });
     expect(matched).toHaveLength(1);
     expect(matched[0].id).toBe('66666666-6666-4666-8666-666666666602');
+  });
+
+  it('fetches showtime detail and seats with format-adjusted VND prices', async () => {
+    const detail = await getShowtimeById('66666666-6666-4666-8666-666666666602');
+    expect(detail.format).toBe('IMAX');
+    expect(detail.movieTitle).toContain('Địa Đạo');
+
+    const seatsData = await getShowtimeSeats('66666666-6666-4666-8666-666666666602');
+    expect(seatsData.seats.length).toBe(78);
+    expect(seatsData.seats.some((s) => s.seatType === 'vip')).toBe(true);
+    expect(seatsData.seats.some((s) => s.seatType === 'couple')).toBe(true);
+    expect(seatsData.seats[0].priceVnd).toBeGreaterThan(95000);
   });
 });
