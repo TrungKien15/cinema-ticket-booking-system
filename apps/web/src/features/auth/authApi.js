@@ -7,12 +7,15 @@ const apiBaseUrl = (
 const unavailable = 'Chưa thể kết nối dịch vụ xác thực. Vui lòng thử lại sau.';
 
 // Provisional contract for the core API handoff. Email links open /verify-email?token=….
-async function authRequest(action, data, getErrorMessage) {
+async function authRequest(action, data, getErrorMessage = () => undefined, signal) {
   const response = await fetch(`${apiBaseUrl}/auth/${action}`, {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    ...(data !== undefined && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    }),
+    ...(signal && { signal }),
   }).catch(() => {
     throw new Error(unavailable);
   });
@@ -28,15 +31,24 @@ async function authRequest(action, data, getErrorMessage) {
   return payload.data;
 }
 
+function readAccessToken(session) {
+  if (typeof session?.accessToken !== 'string' || !session.accessToken.trim()) {
+    throw new Error(unavailable);
+  }
+  return session.accessToken;
+}
+
 export async function login(credentials) {
   const session = await authRequest('login', credentials, (status, code) => {
     if (code === 'EMAIL_NOT_VERIFIED') return 'Vui lòng xác thực email trước khi đăng nhập.';
     if (status === 401) return 'Email hoặc mật khẩu không đúng.';
   });
-  if (typeof session?.accessToken !== 'string' || !session.accessToken.trim()) {
-    throw new Error(unavailable);
-  }
-  return session.accessToken;
+  return readAccessToken(session);
+}
+
+export async function refreshAccessToken() {
+  const session = await authRequest('refresh', undefined, undefined, AbortSignal.timeout(10_000));
+  return readAccessToken(session);
 }
 
 export function registerAccount(account) {

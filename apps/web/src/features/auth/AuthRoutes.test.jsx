@@ -4,6 +4,7 @@ import App from '@/App';
 import { router } from '@/routes';
 
 const fetchMock = vi.fn();
+const refreshMock = vi.fn();
 const credentials = { email: 'nghia@example.com', password: 'Cinema2026' };
 
 function reply(status, payload) {
@@ -32,7 +33,10 @@ function expectRequest(path, data) {
 describe('Authentication routes', () => {
   beforeEach(() => {
     fetchMock.mockReset();
-    vi.stubGlobal('fetch', fetchMock);
+    refreshMock.mockReset().mockImplementation(async () => reply(401, { success: false }));
+    vi.stubGlobal('fetch', (url, options) => url.endsWith('/auth/refresh')
+      ? refreshMock(url, options)
+      : fetchMock(url, options));
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -41,6 +45,18 @@ describe('Authentication routes', () => {
     const form = await openPage('/login');
     fireEvent.click(form.getByRole('link', { name: 'Tạo tài khoản' }));
     expect(await form.findByRole('heading', { name: 'Đăng ký' })).toBeInTheDocument();
+  });
+
+  it('restores the signed-in indicator when a returning user opens the app', async () => {
+    refreshMock.mockResolvedValueOnce(reply(200, { success: true, data: { accessToken: 'returning-session' } }));
+    await openPage('/');
+
+    expect(await screen.findByText('Đã đăng nhập')).toBeInTheDocument();
+    expect(refreshMock).toHaveBeenCalledExactlyOnceWith(expect.stringMatching('/auth/refresh$'), expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+    }));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('validates login before making a request', async () => {
@@ -60,6 +76,7 @@ describe('Authentication routes', () => {
     expect(await screen.findByText('Đã đăng nhập')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expectRequest('login', credentials);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
   });
