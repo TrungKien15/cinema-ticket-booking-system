@@ -1,20 +1,49 @@
 import { z } from 'zod';
 
+const passwordRule = z
+  .string()
+  .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
+  .regex(/[A-Z]/, 'Mật khẩu phải chứa ít nhất 1 chữ hoa')
+  .regex(/[0-9]/, 'Mật khẩu phải chứa ít nhất 1 chữ số');
+
 export const registerSchema = z.object({
-  email: z.string().email('Email không hợp lệ'),
-  password: z
-    .string()
-    .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
-    .regex(/[A-Z]/, 'Mật khẩu phải chứa ít nhất 1 chữ hoa')
-    .regex(/[0-9]/, 'Mật khẩu phải chứa ít nhất 1 chữ số'),
-  fullName: z.string().min(2, 'Họ tên phải có ít nhất 2 ký tự'),
+  email: z.string().trim().email('Email không hợp lệ'),
+  password: passwordRule,
+  fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự').max(150),
   phoneNumber: z
     .string()
+    .trim()
     .regex(/(84|0[3|5|7|8|9])+([0-9]{8})\b/, 'Số điện thoại không hợp lệ')
     .optional(),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Email không hợp lệ'),
+  email: z.string().trim().email('Email không hợp lệ'),
   password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+});
+
+export const verifyEmailSchema = z.object({
+  token: z.string().trim().min(1, 'Mã xác thực không hợp lệ'),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
+  newPassword: passwordRule,
+});
+
+export const authUserSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string().email(),
+  fullName: z.string(),
+  phoneNumber: z.string().nullable(),
+  role: z.enum(['customer', 'staff', 'manager', 'admin']),
+  cinemaId: z.string().uuid().nullable(),
+  status: z.enum(['active', 'locked']),
+  emailVerifiedAt: z.string().datetime().nullable(),
+});
+
+export const authSessionSchema = z.object({
+  accessToken: z.string().min(1),
+  expiresInSeconds: z.number().int().positive(),
+  user: authUserSchema,
 });
