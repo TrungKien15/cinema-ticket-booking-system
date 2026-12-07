@@ -11,7 +11,30 @@ const NAV_ITEMS = [
   { to: '/lookup', label: 'Tra cứu vé', icon: Ticket },
 ];
 
-export function Header() {
+function HeaderAccount({ isSignedIn, compact = false, onClick }) {
+  const className = cn(
+    'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 font-medium',
+    compact ? 'h-8 text-xs' : 'h-10 w-full text-sm'
+  );
+
+  return isSignedIn ? (
+    <span className={cn(className, 'bg-indigo-50 text-indigo-700')}>
+      <User className="h-4 w-4" aria-hidden="true" />
+      <span>Đã đăng nhập</span>
+    </span>
+  ) : (
+    <Link
+      to="/login"
+      onClick={onClick}
+      className={cn(className, 'bg-indigo-600 text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2')}
+    >
+      <User className="h-4 w-4" aria-hidden="true" />
+      <span>Đăng nhập</span>
+    </Link>
+  );
+}
+
+export function Header({ isSignedIn = false }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
@@ -64,12 +87,7 @@ export function Header() {
             className="w-48 lg:w-64"
           />
 
-          <Link to="/login">
-            <Button size="sm" className="gap-1.5">
-              <User className="h-4 w-4" aria-hidden="true" />
-              <span>Đăng nhập</span>
-            </Button>
-          </Link>
+          <HeaderAccount isSignedIn={isSignedIn} compact />
         </div>
 
         {/* Mobile controls (< 768px) */}
@@ -143,12 +161,7 @@ export function Header() {
             </NavLink>
           ))}
           <div className="pt-2">
-            <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block">
-              <Button className="w-full gap-2">
-                <User className="h-4 w-4" aria-hidden="true" />
-                <span>Đăng nhập</span>
-              </Button>
-            </Link>
+            <HeaderAccount isSignedIn={isSignedIn} onClick={closeMobilePanels} />
           </div>
         </nav>
       )}

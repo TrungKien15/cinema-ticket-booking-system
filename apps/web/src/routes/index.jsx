@@ -54,14 +54,15 @@ export const router = createBrowserRouter([
       },
       {
         path: 'login',
-        element: (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-            <h1 className="text-xl font-bold text-slate-900">Đăng nhập</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Trang đăng nhập thành viên / quản trị viên.
-            </p>
-          </div>
-        ),
+        lazy: async () => ({ Component: (await import('@/features/auth/LoginPage')).LoginPage }),
+      },
+      {
+        path: 'register',
+        lazy: async () => ({ Component: (await import('@/features/auth/RegisterPage')).RegisterPage }),
+      },
+      {
+        path: 'verify-email',
+        lazy: async () => ({ Component: (await import('@/features/auth/VerifyEmailPage')).VerifyEmailPage }),
       },
       {
         path: '*',
