@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { paginationSchema, registerSchema } from '../src/index.js';
+import {
+  changePasswordSchema,
+  paginationSchema,
+  registerSchema,
+  verifyEmailSchema,
+} from '../src/index.js';
 
 describe('Shared Schemas', () => {
   it('validates default pagination values', () => {
@@ -18,5 +23,17 @@ describe('Shared Schemas', () => {
       fullName: 'Nguyen Van A',
     };
     expect(() => registerSchema.parse(validUser)).not.toThrow();
+  });
+
+  it('validates verifyEmailSchema and changePasswordSchema', () => {
+    expect(verifyEmailSchema.parse({ token: 'abc123' })).toEqual({ token: 'abc123' });
+    expect(() => verifyEmailSchema.parse({ token: '   ' })).toThrow();
+
+    expect(() =>
+      changePasswordSchema.parse({ currentPassword: 'Old12345', newPassword: 'NewPassword1' })
+    ).not.toThrow();
+    expect(() =>
+      changePasswordSchema.parse({ currentPassword: 'Old12345', newPassword: 'weak' })
+    ).toThrow();
   });
 });
