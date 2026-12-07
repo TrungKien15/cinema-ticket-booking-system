@@ -1,22 +1,22 @@
 import { loginSchema } from '@cinema/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { useAuth } from './AuthContext';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';
-import { login } from './authApi';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const { setAccessToken } = useOutletContext();
+  const { signIn } = useAuth();
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(loginSchema),
   });
 
   async function submit(values) {
     try {
-      setAccessToken(await login(values));
+      await signIn(values);
       navigate('/', { replace: true });
     } catch (error) {
       setError('root', { message: error.message });

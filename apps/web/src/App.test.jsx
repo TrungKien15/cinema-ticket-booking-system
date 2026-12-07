@@ -1,8 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
 describe('App & HomePage integration', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
   it('renders Cinema Booking header and navigation links', async () => {
     render(<App />);
     const brandMatches = await screen.findAllByText(/Cinema Booking/i);
