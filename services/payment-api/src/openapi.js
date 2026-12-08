@@ -1,9 +1,17 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
-import { apiResponseSchema, createPaymentIntentSchema, paymentIntentSchema } from '@cinema/shared';
+import {
+  apiResponseSchema,
+  createPaymentAttemptSchema,
+  createPaymentIntentSchema,
+  paymentAttemptParamsSchema,
+  paymentAttemptSchema,
+  paymentIntentSchema,
+} from '@cinema/shared';
 import { z } from 'zod';
 
 export const API_BASE_PATH = '/api/v1';
 export const CREATE_INTENT_PATH = '/payments/create-intent';
+export const PAYMENT_ATTEMPTS_PATH = '/payments/:transactionCode/attempts';
 export const INTERNAL_API_KEY_HEADER = 'X-Internal-Api-Key';
 
 const registry = new OpenAPIRegistry();
@@ -14,9 +22,9 @@ registry.registerComponent('securitySchemes', 'InternalApiKey', {
 });
 
 const json = (schema) => ({ 'application/json': { schema } });
-const success = (description) => ({
+const success = (schema, description) => ({
   description,
-  content: json(z.object({ success: z.literal(true), data: paymentIntentSchema })),
+  content: json(z.object({ success: z.literal(true), data: schema })),
 });
 const error = (description) => ({
   description,
@@ -26,6 +34,17 @@ const error = (description) => ({
   })),
 });
 
+const commonErrorResponses = {
+  400: error('Malformed JSON'),
+  401: error('Missing or invalid internal API key'),
+  403: error('Origin not allowed'),
+  413: error('Request body exceeds 16 KiB'),
+  415: error('Unsupported body encoding'),
+  422: error('Request data does not match the contract'),
+  429: error('Request rate limit exceeded'),
+  500: error('Internal server error'),
+};
+
 registry.registerPath({
   method: 'post',
   path: CREATE_INTENT_PATH,
@@ -33,17 +52,28 @@ registry.registerPath({
   security: [{ InternalApiKey: [] }],
   request: { body: { required: true, content: json(createPaymentIntentSchema) } },
   responses: {
-    200: success('Existing intent with the same amount and an active deadline'),
-    201: success('New intent'),
-    400: error('Malformed JSON'),
-    401: error('Missing or invalid internal API key'),
-    403: error('Origin not allowed'),
+    ...commonErrorResponses,
+    200: success(paymentIntentSchema, 'Existing intent with the same amount and an active deadline'),
+    201: success(paymentIntentSchema, 'New intent'),
     409: error('Booking already has an expired, closed or different intent'),
-    413: error('Request body exceeds 16 KiB'),
-    415: error('Unsupported body encoding'),
-    422: error('Request data does not match the contract'),
-    429: error('Request rate limit exceeded'),
-    500: error('Internal server error'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: PAYMENT_ATTEMPTS_PATH.replace(':transactionCode', '{transactionCode}'),
+  summary: 'Simulate one payment attempt for an existing intent',
+  security: [{ InternalApiKey: [] }],
+  request: {
+    params: paymentAttemptParamsSchema,
+    body: { required: true, content: json(createPaymentAttemptSchema) },
+  },
+  responses: {
+    ...commonErrorResponses,
+    200: success(paymentAttemptSchema, 'Previously recorded attempt'),
+    201: success(paymentAttemptSchema, 'New attempt recorded, including a simulated decline'),
+    404: error('Payment intent not found'),
+    409: error('Payment intent expired, closed, or attempt ID reused with different data'),
   },
 });
 
