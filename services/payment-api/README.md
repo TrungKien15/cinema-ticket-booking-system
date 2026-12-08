@@ -30,11 +30,29 @@ Core gọi `POST /payments/create-intent` theo URL dịch vụ đã cấu hình 
 
 Core dùng `expiresAt` để đồng bộ hạn giữ ghế và gửi dữ liệu đếm ngược cho frontend. Nếu lần gọi đầu bị timeout, Core có thể gửi lại cùng `bookingId` và `amountVnd`. Payment trả `200 OK` với mã và hạn cũ khi phiên còn hiệu lực. Mỗi booking có một phiên. Phiên hết hạn, đã đóng hoặc yêu cầu có số tiền khác trả `409 PAYMENT_INTENT_CONFLICT`. Khi cần thanh toán lại sau khi phiên hết hạn, Core phải tạo booking mới.
 
-API giới hạn 300 yêu cầu/phút/IP toàn dịch vụ và 30 yêu cầu/phút/IP cho route tạo phiên, tính chung hai đường dẫn. Mỗi tiến trình giữ bộ đếm riêng dựa trên IP kết nối trực tiếp. Body JSON tối đa 16 KiB. Kết nối PostgreSQL giới hạn mỗi câu lệnh ở 5 giây. Route trả `401` nếu thiếu hoặc sai khóa, `422` cho dữ liệu sai, `413` nếu body quá lớn và `429` nếu vượt tần suất.
+## Giả lập một lần thanh toán
+
+Core gọi `POST /api/v1/payments/{transactionCode}/attempts` với cùng header `X-Internal-Api-Key`. Dùng `transactionCode` của phiên đã tạo. Cơ chế giả lập nhận tên phương thức và kết quả cần mô phỏng. Số tiền lấy từ phiên trong PostgreSQL.
+
+```json
+{
+  "attemptId": "c0000000-0000-4000-8000-000000000042",
+  "method": "card",
+  "outcome": "insufficient_funds"
+}
+```
+
+- `method` nhận `card`, `bank_transfer` hoặc `e_wallet`.
+- `outcome` nhận `succeeded`, `failed` hoặc `insufficient_funds`. `201` xác nhận lần thử đã được ghi. Core đọc `data.outcome` để biết khách đã thanh toán được hay chưa. Phản hồi có `transactionCode`, `attemptId`, `method`, `outcome`, `amountVnd` và `expiresAt`.
+- Sau một lần bị từ chối, khách có thể đổi phương thức. Core gửi một `attemptId` mới cho lần thử mới. Hạn `expiresAt` tính từ đầu phiên. Mỗi phiên có tối đa một lần thanh toán thành công.
+- Nếu mất phản hồi, Core gửi lại cùng `attemptId`, `method` và `outcome` để nhận kết quả đã ghi với `200`. Dùng lại mã với thông tin khác trả `409 PAYMENT_ATTEMPT_CONFLICT`.
+- `404 PAYMENT_INTENT_NOT_FOUND` báo phiên không tồn tại. `409 PAYMENT_INTENT_EXPIRED` và `409 PAYMENT_INTENT_CLOSED` báo phiên đã hết hạn hoặc đã kết thúc.
+
+API giới hạn 300 yêu cầu/phút/IP toàn dịch vụ và 30 yêu cầu/phút/IP cho mỗi route thanh toán, tính chung đường dẫn có và không có tiền tố `/api/v1` của route đó. Mỗi tiến trình giữ bộ đếm riêng dựa trên IP kết nối trực tiếp. Body JSON tối đa 16 KiB. Kết nối PostgreSQL giới hạn mỗi câu lệnh ở 5 giây. Route trả `401` nếu thiếu hoặc sai khóa, `422` cho dữ liệu sai, `413` nếu body quá lớn và `429` nếu vượt tần suất.
 
 ## CSDL và kiểm thử
 
-`payments` lưu phiên và có ràng buộc duy nhất theo `booking_id`. `payment_transactions` lưu lịch sử thu và hoàn tiền. `refund_requests` lưu yêu cầu hoàn tiền. Cả hai bảng sau tham chiếu `payments` trong `cinema_payment`. UUID đặt chỗ do Core quản lý.
+`payments` lưu phiên và có ràng buộc duy nhất theo `booking_id`. `payment_transactions` lưu từng lần thử thanh toán theo `attempt_id` và lịch sử hoàn tiền. PostgreSQL chỉ cho phép một giao dịch thu tiền thành công trên mỗi phiên. `refund_requests` lưu yêu cầu hoàn tiền. Cả hai bảng sau tham chiếu `payments` trong `cinema_payment`. UUID đặt chỗ do Core quản lý.
 
 Docker Compose chạy migration Payment trước khi mở cổng. Khi phát triển ngoài container, sao chép `.env.example` thành `.env` ở thư mục gốc, khởi động PostgreSQL rồi chạy các lệnh sau ở gốc repo.
 
