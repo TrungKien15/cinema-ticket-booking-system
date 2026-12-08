@@ -43,14 +43,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'lookup',
-        element: (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-            <h1 className="text-xl font-bold text-slate-900">Tra cứu vé đặt</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Tính năng tra cứu và hủy vé theo mã đặt chỗ cho khách vãng lai và thành viên.
-            </p>
-          </div>
-        ),
+        lazy: async () => ({ Component: (await import('@/features/booking/TicketLookupPage')).TicketLookupPage }),
       },
       {
         path: 'login',
