@@ -49,3 +49,12 @@ npm run migrate:rollback --workspace=@cinema/api
 npm test --workspace=@cinema/api
 npm run test:coverage --workspace=@cinema/api
 ```
+
+## 5. Portal Admin và Manager
+
+Truy cập `/admin` ở frontend qua liên kết “Cổng quản trị rạp” trong footer. Sau khi đăng nhập từ portal, người dùng được đưa về trang tổng quan. Các trang `/admin/cinemas` và `/admin/cinemas/:cinemaId` hiển thị danh sách và chi tiết rạp trong phạm vi được cấp.
+
+- `GET /api/v1/admin/context` trả tài khoản hiện tại và các rạp được phép xem. Admin nhận toàn bộ rạp, Manager nhận rạp được phân công.
+- `GET /api/v1/admin/cinemas/:cinemaId` trả chi tiết rạp. Manager truy cập rạp khác nhận 404.
+
+Hai endpoint yêu cầu Bearer JWT, kiểm tra lại role, trạng thái tài khoản và rạp được giao từ cơ sở dữ liệu ở mỗi yêu cầu. Tài khoản bị khóa hoặc Manager chưa được giao rạp nhận 403. Phản hồi dùng `Cache-Control: no-store`. Đặc tả có tại `/openapi.json` và `/api/docs`.

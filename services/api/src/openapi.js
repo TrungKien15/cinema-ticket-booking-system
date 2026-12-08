@@ -3,6 +3,8 @@ import {
   apiResponseSchema,
   authSessionSchema,
   authUserSchema,
+  adminContextSchema,
+  managedCinemaSchema,
   changePasswordSchema,
   loginSchema,
   registerSchema,
@@ -138,6 +140,34 @@ registry.registerPath({
     200: ok('Đổi mật khẩu thành công', z.object({ passwordChanged: z.boolean() })),
     401: err('Chưa đăng nhập hoặc mật khẩu hiện tại không đúng'),
     422: err('Mật khẩu mới không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/context',
+  tags: ['Administration'],
+  summary: 'Lấy tài khoản hiện tại và danh sách rạp trong phạm vi quản trị',
+  security: [{ BearerAuth: [] }],
+  responses: {
+    200: ok('Admin nhận toàn bộ rạp, Manager nhận rạp được phân công', adminContextSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Tài khoản bị khóa hoặc thiếu quyền quản trị'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/cinemas/{cinemaId}',
+  tags: ['Administration'],
+  summary: 'Xem thông tin rạp trong phạm vi quản trị',
+  security: [{ BearerAuth: [] }],
+  request: { params: z.object({ cinemaId: z.uuid() }) },
+  responses: {
+    200: ok('Thông tin rạp', managedCinemaSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Thiếu quyền quản trị'),
+    404: err('Rạp không tồn tại hoặc ngoài phạm vi quản lý'),
   },
 });
 
