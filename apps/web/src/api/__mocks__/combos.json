@@ -1,0 +1,52 @@
+[
+  {
+    "id": "combo-solo",
+    "name": "Combo Solo",
+    "description": "1 bắp ngọt lớn + 1 nước ngọt lớn",
+    "unitPriceVnd": 85000,
+    "category": "combo",
+    "badge": "Phổ biến",
+    "imageUrl": null,
+    "isAvailable": true
+  },
+  {
+    "id": "combo-couple",
+    "name": "Combo Đôi Ngọt Ngào",
+    "description": "1 bắp 2 vị lớn + 2 nước ngọt lớn",
+    "unitPriceVnd": 135000,
+    "category": "combo",
+    "badge": "Tiết kiệm",
+    "imageUrl": null,
+    "isAvailable": true
+  },
+  {
+    "id": "combo-family",
+    "name": "Combo Gia Đình",
+    "description": "2 bắp lớn + 4 nước ngọt vừa",
+    "unitPriceVnd": 245000,
+    "category": "combo",
+    "badge": "Nhóm 4 người",
+    "imageUrl": null,
+    "isAvailable": true
+  },
+  {
+    "id": "combo-cheese-popcorn",
+    "name": "Bắp Phô Mai Lớn",
+    "description": "Bắp rang bơ phủ phô mai đậm đà",
+    "unitPriceVnd": 65000,
+    "category": "snack",
+    "badge": null,
+    "imageUrl": null,
+    "isAvailable": true
+  },
+  {
+    "id": "combo-drink-large",
+    "name": "Nước Ngọt Lớn (Coca / Sprite)",
+    "description": "Ly 32oz mát lạnh",
+    "unitPriceVnd": 45000,
+    "category": "drink",
+    "badge": null,
+    "imageUrl": null,
+    "isAvailable": true
+  }
+]
