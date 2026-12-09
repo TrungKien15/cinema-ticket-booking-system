@@ -1,41 +1,105 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, Clock, MapPin, Ticket } from 'lucide-react';
-import { useShowtime, useShowtimeSeats } from '@/api/showtimeApi';
+import { ArrowLeft, Calendar, Clock, MapPin, Timer } from 'lucide-react';
+import { releaseSeats } from '@/api/bookingApi';
+import { useShowtime } from '@/api/showtimeApi';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { formatCurrencyVND, formatDateVN, formatTimeVN } from '@/lib/utils';
-import { SeatMap } from './seat-selection/SeatMap';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useCountdown } from '@/hooks/useCountdown';
+import { cn, formatCurrencyVND, formatDateVN, formatTimeVN } from '@/lib/utils';
+import { BookingNavigationGuard } from './BookingNavigationGuard';
+import { BookingProvider } from './context/BookingProvider';
+import { BOOKING_ACTIONS } from './context/bookingActions';
+import { useBooking } from './context/bookingContext';
+import { SeatSelectionStep } from './seat-selection/SeatSelectionStep';
 
-export function BookingPage() {
-  const { showtimeId } = useParams();
-  const [selectedSeatIds, setSelectedSeatIds] = useState([]);
+const BOOKING_STEPS = [
+  { id: 1, label: 'Chọn ghế' },
+  { id: 2, label: 'Bắp nước' },
+  { id: 3, label: 'Thông tin' },
+  { id: 4, label: 'Thanh toán' },
+];
 
-  const { data: showtime, isLoading: showtimeLoading } = useShowtime(showtimeId);
-  const { data: seatsData, isLoading: seatsLoading } = useShowtimeSeats(showtimeId);
+function BookingFlowContent() {
+  const queryClient = useQueryClient();
+  const {
+    state,
+    dispatch,
+    seatTotal,
+    expiredOnLoad,
+    dismissExpiredOnLoad,
+    clearBookingSession,
+  } = useBooking();
+  const [holdExpiredNow, setHoldExpiredNow] = useState(false);
 
-  const seats = useMemo(() => seatsData?.seats ?? [], [seatsData]);
+  const { data: showtime, isLoading: showtimeLoading } = useShowtime(state.showtimeId);
 
-  const handleToggleSeat = (seat) => {
-    setSelectedSeatIds((prev) =>
-      prev.includes(seat.id) ? prev.filter((id) => id !== seat.id) : [...prev, seat.id]
-    );
+  const handleHoldExpire = useCallback(() => {
+    setHoldExpiredNow(true);
+    clearBookingSession();
+    if (state.showtimeId) {
+      queryClient.invalidateQueries({
+        queryKey: ['showtime-seats', state.showtimeId],
+      });
+    }
+  }, [clearBookingSession, queryClient, state.showtimeId]);
+
+  const countdown = useCountdown(state.holdExpiresAt, {
+    onExpire: handleHoldExpire,
+  });
+
+  const isExpiredDialogOpen = holdExpiredNow || expiredOnLoad;
+
+  const handleAcknowledgeExpired = () => {
+    setHoldExpiredNow(false);
+    dismissExpiredOnLoad();
   };
 
-  const selectedSeats = useMemo(
-    () => seats.filter((s) => selectedSeatIds.includes(s.id)),
-    [seats, selectedSeatIds]
-  );
+  const handleConfirmLeave = async () => {
+    if (state.holdToken) {
+      await releaseSeats({
+        showtimeId: state.showtimeId,
+        holdToken: state.holdToken,
+      }).catch(() => {});
+    }
+    clearBookingSession();
+  };
 
-  const seatTotal = useMemo(
-    () => selectedSeats.reduce((sum, s) => sum + s.priceVnd, 0),
-    [selectedSeats]
-  );
+  const shouldBlockNavigation =
+    Boolean(state.holdToken) || (state.currentStep > 1 && state.selectedSeats.length > 0);
 
   return (
     <div className="space-y-6">
+      <BookingNavigationGuard
+        shouldBlock={shouldBlockNavigation}
+        onConfirmLeave={handleConfirmLeave}
+      />
+
+      <Dialog open={isExpiredDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hết thời gian giữ ghế</DialogTitle>
+            <DialogDescription>
+              Thời gian giữ ghế của bạn đã kết thúc. Hệ thống đã giải phóng ghế để khách hàng khác
+              có thể đặt. Vui lòng chọn lại ghế mới.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={handleAcknowledgeExpired}>Chọn lại ghế</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={showtime?.movieId ? `/movies/${showtime.movieId}` : '/movies'}
@@ -44,7 +108,25 @@ export function BookingPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Chọn suất chiếu khác</span>
         </Link>
-        {showtime && <Badge variant="outline">{showtime.format}</Badge>}
+
+        <div className="flex items-center gap-2">
+          {countdown.isActive && !countdown.isExpired && (
+            <div
+              role="status"
+              aria-label="Thời gian giữ ghế còn lại"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold sm:text-sm',
+                countdown.isUrgent
+                  ? 'border-rose-300 bg-rose-50 text-rose-800'
+                  : 'border-indigo-200 bg-indigo-50 text-indigo-800'
+              )}
+            >
+              <Timer className="h-4 w-4" aria-hidden="true" />
+              <span>Giữ ghế: {countdown.formatted}</span>
+            </div>
+          )}
+          {showtime && <Badge variant="outline">{showtime.format}</Badge>}
+        </div>
       </div>
 
       {/* Showtime info banner */}
@@ -74,49 +156,72 @@ export function BookingPage() {
         </section>
       )}
 
-      {/* Main content: SeatMap + Sticky Summary */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
-        <SeatMap
-          seats={seats}
-          selectedSeatIds={selectedSeatIds}
-          onToggleSeat={handleToggleSeat}
-          roomName={seatsData?.roomName || showtime?.roomName}
-          isLoading={showtimeLoading || seatsLoading}
-        />
+      {/* 4-step progress indicator */}
+      <nav aria-label="Tiến trình đặt vé" className="grid grid-cols-4 gap-2">
+        {BOOKING_STEPS.map((step) => {
+          const isCurrent = state.currentStep === step.id;
+          const isCompleted = state.currentStep > step.id;
+          return (
+            <div
+              key={step.id}
+              aria-current={isCurrent ? 'step' : undefined}
+              className={cn(
+                'rounded-xl border px-3 py-2 text-center text-xs font-medium transition-colors sm:text-sm',
+                isCurrent && 'border-indigo-600 bg-indigo-50 text-indigo-900 font-semibold',
+                isCompleted && 'border-emerald-200 bg-emerald-50 text-emerald-900',
+                !isCurrent && !isCompleted && 'border-slate-200 bg-white text-slate-500'
+              )}
+            >
+              <span className="hidden sm:inline">{step.id}. </span>
+              {step.label}
+            </div>
+          );
+        })}
+      </nav>
 
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Ticket className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                <span>Tóm tắt chọn ghế</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-slate-600">Ghế đã chọn</span>
-                <span className="text-right font-semibold text-slate-900">
-                  {selectedSeats.length > 0
-                    ? selectedSeats.map((s) => s.seatCode).join(', ')
-                    : 'Chưa chọn ghế'}
-                </span>
-              </div>
-              <Separator />
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-slate-700">Tạm tính</span>
-                <span className="text-lg font-bold text-indigo-700">
-                  {formatCurrencyVND(seatTotal)}
-                </span>
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full" disabled={selectedSeats.length === 0}>
-                Tiếp tục chọn bắp nước
-              </Button>
-            </CardFooter>
-          </Card>
-        </div>
-      </div>
+      {state.currentStep === 1 && (
+        <SeatSelectionStep showtime={showtime} showtimeLoading={showtimeLoading} />
+      )}
+
+      {state.currentStep > 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Bước {state.currentStep}: Chọn combo bắp nước</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-slate-700">
+            <p>
+              Ghế đang giữ:{' '}
+              <strong className="text-slate-900">
+                {state.selectedSeats.map((s) => s.seatCode).join(', ')}
+              </strong>
+            </p>
+            <p>
+              Tiền ghế: <strong className="text-indigo-700">{formatCurrencyVND(seatTotal)}</strong>
+            </p>
+            <p className="text-slate-500">
+              Danh sách combo bắp nước và biểu mẫu thanh toán sẽ được hoàn thiện ở bước tiếp theo.
+            </p>
+          </CardContent>
+          <CardFooter>
+            <Button
+              variant="outline"
+              onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
+            >
+              Quay lại chọn ghế
+            </Button>
+          </CardFooter>
+        </Card>
+      )}
     </div>
+  );
+}
+
+export function BookingPage() {
+  const { showtimeId } = useParams();
+
+  return (
+    <BookingProvider key={showtimeId} showtimeId={showtimeId}>
+      <BookingFlowContent />
+    </BookingProvider>
   );
 }
