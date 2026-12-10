@@ -185,6 +185,16 @@ export function bookingReducer(state, action) {
       };
     }
 
+    case BOOKING_ACTIONS.CLEAR_COMBOS: {
+      if (state.selectedCombos.length === 0) {
+        return state;
+      }
+      return {
+        ...state,
+        selectedCombos: [],
+      };
+    }
+
     case BOOKING_ACTIONS.SET_CUSTOMER_INFO: {
       return {
         ...state,

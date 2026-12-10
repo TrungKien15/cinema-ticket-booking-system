@@ -21,6 +21,7 @@ import { BookingNavigationGuard } from './BookingNavigationGuard';
 import { BookingProvider } from './context/BookingProvider';
 import { BOOKING_ACTIONS } from './context/bookingActions';
 import { useBooking } from './context/bookingContext';
+import { ComboSelectionStep } from './combo-selection/ComboSelectionStep';
 import { SeatSelectionStep } from './seat-selection/SeatSelectionStep';
 
 const BOOKING_STEPS = [
@@ -36,6 +37,8 @@ function BookingFlowContent() {
     state,
     dispatch,
     seatTotal,
+    comboTotal,
+    grandTotal,
     expiredOnLoad,
     dismissExpiredOnLoad,
     clearBookingSession,
@@ -183,10 +186,12 @@ function BookingFlowContent() {
         <SeatSelectionStep showtime={showtime} showtimeLoading={showtimeLoading} />
       )}
 
-      {state.currentStep > 1 && (
+      {state.currentStep === 2 && <ComboSelectionStep />}
+
+      {state.currentStep >= 3 && (
         <Card>
           <CardHeader>
-            <CardTitle>Bước {state.currentStep}: Chọn combo bắp nước</CardTitle>
+            <CardTitle>Bước {state.currentStep}: Nhập thông tin khách hàng</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-slate-700">
             <p>
@@ -195,11 +200,24 @@ function BookingFlowContent() {
                 {state.selectedSeats.map((s) => s.seatCode).join(', ')}
               </strong>
             </p>
+            {state.selectedCombos.length > 0 && (
+              <p>
+                Bắp nước:{' '}
+                <strong className="text-slate-900">
+                  {state.selectedCombos.map((c) => `${c.name} × ${c.quantity}`).join(', ')}
+                </strong>
+              </p>
+            )}
             <p>
-              Tiền ghế: <strong className="text-indigo-700">{formatCurrencyVND(seatTotal)}</strong>
+              Tiền ghế: <strong className="text-slate-900">{formatCurrencyVND(seatTotal)}</strong> •{' '}
+              Bắp nước: <strong className="text-slate-900">{formatCurrencyVND(comboTotal)}</strong>
+            </p>
+            <p>
+              Tổng cộng: <strong className="text-indigo-700">{formatCurrencyVND(grandTotal)}</strong>
             </p>
             <p className="text-slate-500">
-              Danh sách combo bắp nước và biểu mẫu thanh toán sẽ được hoàn thiện ở bước tiếp theo.
+              Biểu mẫu nhập thông tin khách hàng và màn hình thanh toán giả lập sẽ được hoàn thiện ở
+              Tuần 3.
             </p>
           </CardContent>
           <CardFooter>
@@ -207,7 +225,7 @@ function BookingFlowContent() {
               variant="outline"
               onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
             >
-              Quay lại chọn ghế
+              Quay lại chọn bắp nước
             </Button>
           </CardFooter>
         </Card>

@@ -159,6 +159,24 @@ describe('bookingReducer (Ng2.2)', () => {
     expect(state.selectedCombos).toHaveLength(0);
   });
 
+  it('clears all selected combos on CLEAR_COMBOS while keeping selected seats and holdToken intact', () => {
+    let state = createInitialBookingState('showtime-1');
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.SELECT_SEAT, payload: SEAT_A1 });
+    state = bookingReducer(state, {
+      type: BOOKING_ACTIONS.SET_HOLD_TOKEN,
+      payload: { holdToken: 'tok-keep', holdExpiresAt: '2026-12-10T10:15:00.000Z' },
+    });
+    state = bookingReducer(state, {
+      type: BOOKING_ACTIONS.SET_COMBO_QTY,
+      payload: { id: 'combo-1', name: 'Combo Solo', unitPriceVnd: 85000, quantity: 2 },
+    });
+
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.CLEAR_COMBOS });
+    expect(state.selectedCombos).toEqual([]);
+    expect(state.selectedSeats).toHaveLength(1);
+    expect(state.holdToken).toBe('tok-keep');
+  });
+
   it('clamps step navigation between 1 and 4 and resets state cleanly', () => {
     let state = createInitialBookingState('showtime-1');
     state = bookingReducer(state, { type: BOOKING_ACTIONS.PREV_STEP });
