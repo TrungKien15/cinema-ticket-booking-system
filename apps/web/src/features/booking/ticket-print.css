@@ -1,0 +1,16 @@
+@media print {
+  body:has([data-ticket-printable]),
+  #root > :has([data-ticket-printable]) {
+    min-height: 0;
+    background: white;
+  }
+
+  #root > :has([data-ticket-printable]) > :is(header, footer) {
+    display: none;
+  }
+
+  #root > :has([data-ticket-printable]) > main {
+    max-width: none;
+    padding: 0;
+  }
+}

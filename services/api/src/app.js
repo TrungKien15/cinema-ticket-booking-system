@@ -8,6 +8,7 @@ import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { createAuthRouter } from './auth/auth.routes.js';
+import { createBookingLookupRouter } from './bookings/booking-lookup.routes.js';
 import { API_BASE_PATH, openApiDocument } from './openapi.js';
 import { allowedOrigins, createRateLimiter } from './middlewares/security.js';
 import { AppError, sendError } from './utils/errors.js';
@@ -112,6 +113,7 @@ export function createApp({ enableRateLimit = true } = {}) {
 
   // API v1 Routes
   app.use(`${API_BASE_PATH}/auth`, createAuthRouter({ enableRateLimit }));
+  app.use(`${API_BASE_PATH}/bookings`, createBookingLookupRouter({ enableRateLimit }));
 
   // 404 handler
   app.use((req, res) => {

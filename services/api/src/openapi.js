@@ -3,6 +3,8 @@ import {
   apiResponseSchema,
   authSessionSchema,
   authUserSchema,
+  bookingLookupSchema,
+  bookingTicketSchema,
   changePasswordSchema,
   loginSchema,
   registerSchema,
@@ -138,6 +140,20 @@ registry.registerPath({
     200: ok('Đổi mật khẩu thành công', z.object({ passwordChanged: z.boolean() })),
     401: err('Chưa đăng nhập hoặc mật khẩu hiện tại không đúng'),
     422: err('Mật khẩu mới không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/lookup',
+  tags: ['Bookings'],
+  summary: 'Tra cứu vé bằng mã đặt chỗ',
+  request: { body: { required: true, content: json(bookingLookupSchema) } },
+  responses: {
+    200: ok('Thông tin vé và thanh toán đã ghi nhận', bookingTicketSchema),
+    404: err('Không tìm thấy vé'),
+    422: err('Mã đặt chỗ không hợp lệ'),
+    429: err('Vượt quá giới hạn yêu cầu'),
   },
 });
 

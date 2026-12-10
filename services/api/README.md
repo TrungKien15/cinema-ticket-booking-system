@@ -49,3 +49,13 @@ npm run migrate:rollback --workspace=@cinema/api
 npm test --workspace=@cinema/api
 npm run test:coverage --workspace=@cinema/api
 ```
+
+## 5. Tra cứu vé theo mã đặt chỗ
+
+Trang `/lookup` gọi `POST /api/v1/bookings/lookup` với JSON `{ "bookingCode": "mã trong email xác nhận" }`. Endpoint hỗ trợ khách vãng lai và thành viên. Mã được bỏ khoảng trắng ở hai đầu và giới hạn 20 ký tự.
+
+Phản hồi trả phim, rạp, địa chỉ, phòng, suất chiếu, ghế, tổng tiền, trạng thái đặt vé và `paidAt`. Dữ liệu lấy từ `cinema_core`. Trạng thái thanh toán hiển thị theo `paidAt` đã được Core ghi nhận. Thông tin liên hệ khách hàng và mã giao dịch nội bộ được giữ ở backend.
+
+Endpoint trả `Cache-Control: no-store`, giới hạn 20 lượt tra cứu mỗi phút theo IP, trả 404 khi mã không tồn tại và 422 khi dữ liệu đầu vào không hợp lệ. Đặc tả có trong `/openapi.json` và Swagger UI `/api/docs`.
+
+Trang cho phép in vé đã thanh toán, có ghế và ở trạng thái `confirmed` hoặc `checked_in`, với suất chiếu còn hợp lệ. Bản in hiển thị mã đặt chỗ và chi tiết vé.
