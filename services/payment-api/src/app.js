@@ -5,10 +5,11 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import { createPaymentIntentSchema } from '@cinema/shared';
+import { createPaymentAttemptSchema, createPaymentIntentSchema, paymentAttemptParamsSchema } from '@cinema/shared';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
-import { API_BASE_PATH, CREATE_INTENT_PATH, INTERNAL_API_KEY_HEADER, openApiDocument } from './openapi.js';
+import { API_BASE_PATH, CREATE_INTENT_PATH, INTERNAL_API_KEY_HEADER, PAYMENT_ATTEMPTS_PATH, openApiDocument } from './openapi.js';
+import { createPaymentAttempt } from './payments/attempt.js';
 import { createPaymentIntent } from './payments/intent.js';
 
 const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
@@ -36,6 +37,18 @@ function requireInternalKey(req, res, next) {
   next();
 }
 
+function protectPaymentRoute() {
+  return [
+    (_req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+      next();
+    },
+    limitPerMinute(30),
+    requireInternalKey,
+    express.json({ limit: '16kb', inflate: false }),
+  ];
+}
+
 async function handleCreateIntent(req, res) {
   const parsed = createPaymentIntentSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -48,6 +61,29 @@ async function handleCreateIntent(req, res) {
   }
 
   res.status(intent.created ? 201 : 200).json({ success: true, data: intent.data });
+}
+
+const attemptErrors = {
+  PAYMENT_INTENT_NOT_FOUND: [404, 'Không tìm thấy phiên thanh toán'],
+  PAYMENT_INTENT_EXPIRED: [409, 'Phiên thanh toán đã hết hạn'],
+  PAYMENT_INTENT_CLOSED: [409, 'Phiên đã kết thúc và không nhận lần thử mới'],
+  PAYMENT_ATTEMPT_CONFLICT: [409, 'Mã lần thử đã được sử dụng với thông tin khác'],
+};
+
+async function handleCreateAttempt(req, res) {
+  const params = paymentAttemptParamsSchema.safeParse(req.params);
+  const body = createPaymentAttemptSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    return sendError(res, 422, 'VALIDATION_ERROR', 'Thông tin lần thử thanh toán không hợp lệ');
+  }
+
+  const result = await createPaymentAttempt(params.data.transactionCode, body.data);
+  if (result.error) {
+    const [status, message] = attemptErrors[result.error];
+    return sendError(res, status, result.error, message);
+  }
+
+  res.status(result.created ? 201 : 200).json({ success: true, data: result.data });
 }
 
 const requestErrors = new Map([
@@ -94,14 +130,13 @@ export function createApp() {
   app.get('/openapi.json', (_req, res) => res.json(openApiDocument));
   app.post(
     [API_BASE_PATH + CREATE_INTENT_PATH, CREATE_INTENT_PATH],
-    (_req, res, next) => {
-      res.set('Cache-Control', 'no-store');
-      next();
-    },
-    limitPerMinute(30),
-    requireInternalKey,
-    express.json({ limit: '16kb', inflate: false }),
+    ...protectPaymentRoute(),
     handleCreateIntent,
+  );
+  app.post(
+    [API_BASE_PATH + PAYMENT_ATTEMPTS_PATH, PAYMENT_ATTEMPTS_PATH],
+    ...protectPaymentRoute(),
+    handleCreateAttempt,
   );
 
   app.use((_req, res) => sendError(res, 404, 'NOT_FOUND', 'Tài nguyên không tồn tại'));
