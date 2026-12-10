@@ -35,6 +35,22 @@ export function validateBody(schema) {
 }
 
 /**
+ * Validate query parameters with a Zod schema and store on req.validatedQuery (Express 5 safe).
+ */
+export function validateQuery(schema) {
+  return (req, _res, next) => {
+    const parsed = schema.safeParse(req.query);
+    if (!parsed.success) {
+      return next(
+        new AppError(422, 'VALIDATION_ERROR', 'Tham số truy vấn không hợp lệ', parsed.error.flatten().fieldErrors)
+      );
+    }
+    req.validatedQuery = parsed.data;
+    return next();
+  };
+}
+
+/**
  * Protect cookie-based auth endpoints (/auth/refresh, /auth/logout) against CSRF
  * by validating Origin / Referer against the configured CORS whitelist.
  */
