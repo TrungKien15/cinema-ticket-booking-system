@@ -1,32 +1,7 @@
 import bcrypt from 'bcrypt';
+import { buildRoomSeats } from '../../catalog/seat-layout.js';
 
-/**
- * Generate seat layout rows for a cinema room.
- * Last row uses couple seats; middle rows use VIP seats; front rows use standard seats.
- */
-export function buildRoomSeats(roomId, totalRows, totalCols) {
-  const seats = [];
-  for (let r = 0; r < totalRows; r += 1) {
-    const rowLabel = String.fromCharCode(65 + r); // A, B, C...
-    const isLastRow = r === totalRows - 1;
-    const isVipRow = r >= Math.floor(totalRows / 2) - 1 && !isLastRow;
-
-    const seatType = isLastRow ? 'couple' : isVipRow ? 'vip' : 'standard';
-    const colsCount = isLastRow ? Math.floor(totalCols / 2) : totalCols;
-
-    for (let c = 1; c <= colsCount; c += 1) {
-      seats.push({
-        room_id: roomId,
-        row_label: rowLabel,
-        seat_number: c,
-        seat_code: `${rowLabel}${c}`,
-        seat_type: seatType,
-        is_active: true,
-      });
-    }
-  }
-  return seats;
-}
+export { buildRoomSeats };
 
 const IDS = {
   CINEMA_HCM: '11111111-1111-4111-8111-111111111101',

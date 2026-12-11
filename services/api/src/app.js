@@ -9,18 +9,13 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { createAuthRouter } from './auth/auth.routes.js';
 import { createBookingLookupRouter } from './bookings/booking-lookup.routes.js';
+import { createCinemasRouter, createRoomsRouter } from './catalog/cinemas.routes.js';
+import { createGenresRouter, createMoviesRouter } from './catalog/movies.routes.js';
+import { createShareRouter } from './catalog/share.routes.js';
+import { createShowtimesRouter } from './catalog/showtimes.routes.js';
 import { API_BASE_PATH, openApiDocument } from './openapi.js';
 import { allowedOrigins, createRateLimiter } from './middlewares/security.js';
 import { AppError, sendError } from './utils/errors.js';
-
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 const bodyParserErrorMap = new Map([
   ['entity.parse.failed', [400, 'INVALID_JSON', 'Nội dung JSON không hợp lệ']],
@@ -84,36 +79,17 @@ export function createApp({ enableRateLimit = true } = {}) {
   });
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
-  // SSR endpoint for shareable movie pages (Open Graph meta tags for social crawlers)
-  app.get('/share/movies/:id', (req, res) => {
-    const safeId = encodeURIComponent(req.params.id);
-    const clientUrl = `${env.CLIENT_URL}/movies/${safeId}`;
-    const safeHref = escapeHtml(clientUrl);
-
-    const html = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Đặt Vé Xem Phim - Cinema Booking System</title>
-  <meta property="og:title" content="Đặt vé xem phim trực tuyến | Cinema Booking" />
-  <meta property="og:description" content="Xem lịch chiếu, chọn ghế VIP và đặt vé xem phim giá tốt tại chuỗi rạp toàn quốc." />
-  <meta property="og:type" content="video.movie" />
-  <meta property="og:url" content="${escapeHtml(`${req.protocol}://${req.get('host')}/share/movies/${safeId}`)}" />
-  <meta http-equiv="refresh" content="0; url=${safeHref}" />
-</head>
-<body>
-  <p>Đang chuyển hướng tới trang chi tiết phim... <a href="${safeHref}">Bấm vào đây nếu không tự chuyển hướng</a>.</p>
-</body>
-</html>`;
-
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.status(200).send(html);
-  });
+  // SSR endpoint solely for shareable movie pages (Section 2.3)
+  app.use('/share', createShareRouter());
 
   // API v1 Routes
   app.use(`${API_BASE_PATH}/auth`, createAuthRouter({ enableRateLimit }));
   app.use(`${API_BASE_PATH}/bookings`, createBookingLookupRouter({ enableRateLimit }));
+  app.use(`${API_BASE_PATH}/cinemas`, createCinemasRouter());
+  app.use(`${API_BASE_PATH}/rooms`, createRoomsRouter());
+  app.use(`${API_BASE_PATH}/genres`, createGenresRouter());
+  app.use(`${API_BASE_PATH}/movies`, createMoviesRouter());
+  app.use(`${API_BASE_PATH}/showtimes`, createShowtimesRouter());
 
   // 404 handler
   app.use((req, res) => {

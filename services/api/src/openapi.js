@@ -6,8 +6,20 @@ import {
   bookingLookupSchema,
   bookingTicketSchema,
   changePasswordSchema,
+  cinemaCreateSchema,
+  cinemaQuerySchema,
+  cinemaUpdateSchema,
   loginSchema,
+  movieCreateSchema,
+  movieQuerySchema,
+  movieSearchQuerySchema,
+  movieUpdateSchema,
   registerSchema,
+  roomCreateSchema,
+  seatLayoutUpdateSchema,
+  showtimeCreateSchema,
+  showtimeQuerySchema,
+  showtimeUpdateSchema,
   verifyEmailSchema,
 } from '@cinema/shared';
 import { z } from 'zod';
@@ -154,6 +166,191 @@ registry.registerPath({
     404: err('Không tìm thấy vé'),
     422: err('Mã đặt chỗ không hợp lệ'),
     429: err('Vượt quá giới hạn yêu cầu'),
+  },
+});
+
+// Catalog: Cinemas, Rooms, Seats
+registry.registerPath({
+  method: 'get',
+  path: '/cinemas',
+  tags: ['Cinemas'],
+  summary: 'Danh sách cụm rạp có phân trang và lọc theo thành phố',
+  request: { query: cinemaQuerySchema },
+  responses: { 200: ok('Danh sách cụm rạp', z.array(z.any())) },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/cinemas',
+  tags: ['Cinemas'],
+  summary: 'Tạo cụm rạp mới (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: { body: { required: true, content: json(cinemaCreateSchema) } },
+  responses: {
+    201: ok('Cụm rạp đã được tạo', z.any()),
+    401: err('Chưa đăng nhập'),
+    403: err('Chỉ Admin được phép thực hiện'),
+    409: err('Slug cụm rạp đã tồn tại'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/cinemas/{cinemaId}',
+  tags: ['Cinemas'],
+  summary: 'Cập nhật cụm rạp (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ cinemaId: z.string().uuid() }),
+    body: { required: true, content: json(cinemaUpdateSchema) },
+  },
+  responses: { 200: ok('Cụm rạp đã cập nhật', z.any()), 404: err('Không tìm thấy rạp') },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/cinemas/{cinemaId}/rooms',
+  tags: ['Cinemas'],
+  summary: 'Tạo phòng chiếu và tự động sinh sơ đồ ghế (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ cinemaId: z.string().uuid() }),
+    body: { required: true, content: json(roomCreateSchema) },
+  },
+  responses: { 201: ok('Phòng chiếu và ghế đã được tạo', z.any()), 409: err('Tên phòng trùng') },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/rooms/{roomId}/seats',
+  tags: ['Cinemas'],
+  summary: 'Lấy sơ đồ ghế gốc của phòng chiếu',
+  request: { params: z.object({ roomId: z.string().uuid() }) },
+  responses: { 200: ok('Danh sách ghế phòng chiếu', z.any()), 404: err('Không tìm thấy phòng') },
+});
+
+registry.registerPath({
+  method: 'put',
+  path: '/rooms/{roomId}/seats',
+  tags: ['Cinemas'],
+  summary: 'Cập nhật loại ghế hoặc trạng thái kích hoạt ghế (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ roomId: z.string().uuid() }),
+    body: { required: true, content: json(seatLayoutUpdateSchema) },
+  },
+  responses: { 200: ok('Sơ đồ ghế đã cập nhật', z.any()), 404: err('Không tìm thấy phòng') },
+});
+
+// Catalog: Movies & Genres
+registry.registerPath({
+  method: 'get',
+  path: '/movies',
+  tags: ['Movies'],
+  summary: 'Danh sách phim có phân trang, tìm kiếm và lọc trạng thái',
+  request: { query: movieQuerySchema },
+  responses: { 200: ok('Danh sách phim', z.array(z.any())) },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/movies/search',
+  tags: ['Movies'],
+  summary: 'Gợi ý tìm kiếm phim tự động (Autocomplete)',
+  request: { query: movieSearchQuerySchema },
+  responses: { 200: ok('Kết quả gợi ý phim', z.array(z.any())) },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/movies/{movieIdOrSlug}',
+  tags: ['Movies'],
+  summary: 'Chi tiết phim theo ID hoặc slug',
+  request: { params: z.object({ movieIdOrSlug: z.string() }) },
+  responses: { 200: ok('Chi tiết phim', z.any()), 404: err('Không tìm thấy phim') },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/movies',
+  tags: ['Movies'],
+  summary: 'Tạo phim mới (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: { body: { required: true, content: json(movieCreateSchema) } },
+  responses: { 201: ok('Phim đã được tạo', z.any()), 409: err('Slug phim đã tồn tại') },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/movies/{movieId}',
+  tags: ['Movies'],
+  summary: 'Cập nhật thông tin phim (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ movieId: z.string().uuid() }),
+    body: { required: true, content: json(movieUpdateSchema) },
+  },
+  responses: { 200: ok('Phim đã cập nhật', z.any()), 404: err('Không tìm thấy phim') },
+});
+
+// Showtimes & Seat Map
+registry.registerPath({
+  method: 'get',
+  path: '/showtimes',
+  tags: ['Showtimes'],
+  summary: 'Lọc suất chiếu theo phim, rạp, ngày (Asia/Ho_Chi_Minh), định dạng và khung giờ',
+  request: { query: showtimeQuerySchema },
+  responses: { 200: ok('Danh sách suất chiếu', z.array(z.any())) },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/showtimes/{showtimeId}',
+  tags: ['Showtimes'],
+  summary: 'Chi tiết suất chiếu',
+  request: { params: z.object({ showtimeId: z.string().uuid() }) },
+  responses: { 200: ok('Chi tiết suất chiếu', z.any()), 404: err('Không tìm thấy suất chiếu') },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/showtimes/{showtimeId}/seats',
+  tags: ['Showtimes'],
+  summary: 'Lấy trạng thái ghế và giá vé theo suất chiếu',
+  request: {
+    params: z.object({ showtimeId: z.string().uuid() }),
+    query: z.object({ holdToken: z.string().optional() }),
+  },
+  responses: { 200: ok('Sơ đồ ghế suất chiếu', z.any()), 404: err('Không tìm thấy suất chiếu') },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/showtimes',
+  tags: ['Showtimes'],
+  summary: 'Lập lịch suất chiếu mới (Admin hoặc Manager cụm rạp)',
+  security: [{ BearerAuth: [] }],
+  request: { body: { required: true, content: json(showtimeCreateSchema) } },
+  responses: {
+    201: ok('Suất chiếu đã được tạo', z.any()),
+    403: err('Không có quyền trên cụm rạp này'),
+    409: err('Trùng khung giờ phòng chiếu'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/showtimes/{showtimeId}',
+  tags: ['Showtimes'],
+  summary: 'Cập nhật suất chiếu hoặc chuyển trạng thái (Admin hoặc Manager cụm rạp)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ showtimeId: z.string().uuid() }),
+    body: { required: true, content: json(showtimeUpdateSchema) },
+  },
+  responses: {
+    200: ok('Suất chiếu đã cập nhật', z.any()),
+    404: err('Không tìm thấy suất chiếu hoặc không thuộc cụm rạp quản lý'),
   },
 });
 

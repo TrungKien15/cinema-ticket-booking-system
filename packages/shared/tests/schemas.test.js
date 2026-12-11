@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   changePasswordSchema,
+  cinemaCreateSchema,
+  movieQuerySchema,
   paginationSchema,
   registerSchema,
+  showtimeQuerySchema,
   verifyEmailSchema,
 } from '../src/index.js';
 
@@ -35,5 +38,27 @@ describe('Shared Schemas', () => {
     expect(() =>
       changePasswordSchema.parse({ currentPassword: 'Old12345', newPassword: 'weak' })
     ).toThrow();
+  });
+
+  it('validates catalog query allowlists and creation schemas (K2.1)', () => {
+    expect(movieQuerySchema.parse({})).toMatchObject({
+      page: 1,
+      pageSize: 20,
+      sortBy: 'release_date',
+      sortOrder: 'desc',
+    });
+    expect(() => movieQuerySchema.parse({ sortBy: 'password_hash' })).toThrow();
+    expect(() => movieQuerySchema.parse({ pageSize: 200 })).toThrow();
+
+    expect(showtimeQuerySchema.parse({ format: 'IMAX', slot: 'evening', date: '2026-12-20' })).toMatchObject({
+      format: 'IMAX',
+      slot: 'evening',
+      date: '2026-12-20',
+      status: 'on_sale',
+    });
+
+    expect(() =>
+      cinemaCreateSchema.parse({ name: 'Cinema Q5', address: '227 Nguyễn Văn Cừ', city: 'TP.HCM' })
+    ).not.toThrow();
   });
 });
