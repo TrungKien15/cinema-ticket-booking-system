@@ -9,12 +9,15 @@ import {
   cinemaCreateSchema,
   cinemaQuerySchema,
   cinemaUpdateSchema,
+  holdSeatsSchema,
   loginSchema,
   movieCreateSchema,
   movieQuerySchema,
   movieSearchQuerySchema,
   movieUpdateSchema,
+  paymentWebhookEventSchema,
   registerSchema,
+  releaseSeatsSchema,
   roomCreateSchema,
   seatLayoutUpdateSchema,
   showtimeCreateSchema,
@@ -38,6 +41,12 @@ registry.registerComponent('securitySchemes', 'RefreshCookie', {
   type: 'apiKey',
   in: 'cookie',
   name: 'refresh_token',
+});
+
+registry.registerComponent('securitySchemes', 'WebhookHmac', {
+  type: 'apiKey',
+  in: 'header',
+  name: 'X-Webhook-Signature',
 });
 
 const json = (schema) => ({ 'application/json': { schema } });
@@ -351,6 +360,47 @@ registry.registerPath({
   responses: {
     200: ok('Suất chiếu đã cập nhật', z.any()),
     404: err('Không tìm thấy suất chiếu hoặc không thuộc cụm rạp quản lý'),
+  },
+});
+
+// Seat Hold & Payment Webhook
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/hold',
+  tags: ['Bookings'],
+  summary: 'Giữ ghế tạm thời với thời hạn TTL 10 phút (chống overbooking & race condition)',
+  request: { body: { required: true, content: json(holdSeatsSchema) } },
+  responses: {
+    200: ok('Giữ ghế thành công', z.any()),
+    400: err('Danh sách ghế không hợp lệ'),
+    404: err('Không tìm thấy suất chiếu'),
+    409: err('Ghế đã được giữ/đặt bởi người khác hoặc phiên giữ hết hạn'),
+    429: err('Vượt quá giới hạn yêu cầu'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/release',
+  tags: ['Bookings'],
+  summary: 'Giải phóng ghế đang giữ tạm thời',
+  request: { body: { required: true, content: json(releaseSeatsSchema) } },
+  responses: { 200: ok('Đã giải phóng ghế', z.any()) },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/webhooks/payment',
+  tags: ['Webhooks'],
+  summary: 'Nhận kết quả thanh toán từ Payment API (HMAC-SHA256 + Anti-Replay 5 phút + Idempotent)',
+  security: [{ WebhookHmac: [] }],
+  request: { body: { required: true, content: json(paymentWebhookEventSchema) } },
+  responses: {
+    200: ok('Đã tiếp nhận sự kiện webhook', z.object({ received: z.boolean(), duplicate: z.boolean() })),
+    400: err('Header X-Webhook-Event-Id không khớp payload'),
+    401: err('Thiếu header, sai chữ ký HMAC hoặc quá giới hạn 5 phút'),
+    404: err('Không tìm thấy đơn đặt vé'),
+    409: err('Số tiền thanh toán không khớp'),
   },
 });
 
