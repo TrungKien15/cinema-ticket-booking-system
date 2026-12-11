@@ -25,14 +25,15 @@ Dịch vụ backend chính của hệ thống **Cinema Ticket Booking System** c
   - `GET /cinemas/:cinemaId/rooms`, `POST /cinemas/:cinemaId/rooms` (Admin), `GET /rooms/:roomId/seats`, `PUT /rooms/:roomId/seats` (Admin)
 - **Movies & Genres (`/api/v1`):** `GET /genres`, `GET /movies`, `GET /movies/search`, `GET /movies/:movieIdOrSlug`, `POST /movies` (Admin), `PATCH /movies/:movieId` (Admin)
 - **Showtimes (`/api/v1`):** `GET /showtimes`, `GET /showtimes/:showtimeId`, `GET /showtimes/:showtimeId/seats`, `POST /showtimes` (Admin/Manager), `PATCH /showtimes/:showtimeId` (Admin/Manager)
-- **Bookings (`/api/v1/bookings`):** `POST /lookup`
+- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /lookup`
+- **Webhooks (`/api/v1/webhooks`):** `POST /payment` (HMAC-SHA256 + anti-replay 5 phút + idempotent `eventId`)
 
 ## 3. Bảng dữ liệu (`cinema_core`)
 Chi tiết ERD xem tại [docs/erd-core-db.md](../../docs/erd-core-db.md).
 - **Xác thực & Rạp:** `cinemas`, `users`, `refresh_tokens`, `email_verification_tokens`
 - **Phòng & Ghế:** `rooms`, `seats`
 - **Phim & Lịch chiếu:** `genres`, `movies`, `movie_genres`, `pricing_rules`, `showtimes`
-- **Đặt vé & Bắp nước:** `concessions`, `bookings`, `booking_seats`, `booking_concessions`
+- **Đặt vé & Webhook:** `concessions`, `bookings`, `booking_seats`, `booking_concessions`, `processed_webhook_events`
 
 ## 4. Lệnh Migration, Seed & Kiểm thử
 ```bash

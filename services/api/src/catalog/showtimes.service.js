@@ -216,7 +216,7 @@ export async function getShowtimeSeats(showtimeId, { holdToken } = {}) {
           heldQb.where('bs.status', 'held').andWhere('b.hold_expires_at', '>', db.fn.now());
         });
       })
-      .select('bs.seat_id', 'bs.status', 'b.booking_code'),
+      .select('bs.seat_id', 'bs.status', 'b.booking_code', 'b.hold_token'),
     db('pricing_rules')
       .where({ format: showtime.format, day_type: dayType, is_active: true })
       .select('seat_type', 'price_vnd'),
@@ -228,7 +228,9 @@ export async function getShowtimeSeats(showtimeId, { holdToken } = {}) {
   const seats = roomSeats.map((seat) => {
     const occupied = occupiedBySeatId.get(seat.id);
     const status = occupied ? occupied.status : 'available';
-    const isHeldByMe = Boolean(holdToken && occupied && occupied.booking_code === holdToken);
+    const isHeldByMe = Boolean(
+      holdToken && occupied && (occupied.hold_token === holdToken || occupied.booking_code === holdToken)
+    );
     const fallbackPrice =
       Math.round((showtime.basePriceVnd * (SEAT_MULTIPLIERS[seat.seat_type] ?? 1)) / 5000) * 5000;
     const priceVnd = priceBySeatType.get(seat.seat_type) ?? fallbackPrice;
