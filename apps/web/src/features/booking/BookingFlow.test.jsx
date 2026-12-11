@@ -2,9 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
+import * as bookingApi from '@/api/bookingApi';
 import mockSeatsData from '@/api/__mocks__/seats.json';
 import { BookingPage } from './BookingPage';
 import { getBookingStorageKey } from './context/bookingReducer';
+
+vi.mock('@/api/bookingApi', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    __actualUseHoldSeats: actual.useHoldSeats,
+    useHoldSeats: vi.fn((...args) => actual.useHoldSeats(...args)),
+  };
+});
 
 const SHOWTIME_ID = '66666666-6666-4666-8666-666666666601';
 
@@ -54,7 +64,10 @@ function renderWithDataRouter(initialPath = `/booking/${SHOWTIME_ID}`) {
 describe('BookingPage Flux & Ng2.2 Flows', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
-    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    bookingApi.useHoldSeats.mockImplementation((...args) =>
+      bookingApi.__actualUseHoldSeats(...args)
+    );
   });
 
   it('computes derived VND seat totals across standard + VIP seats and detects lone-seat rule violations', async () => {
@@ -178,5 +191,49 @@ describe('BookingPage Flux & Ng2.2 Flows', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Rời trang & nhả ghế/i }));
     expect(await screen.findByText('Trang Phim')).toBeInTheDocument();
     expect(window.sessionStorage.getItem(getBookingStorageKey(SHOWTIME_ID))).toBeNull();
+  });
+
+  it('displays destructive hold error alert on 409 conflict and clears error on next seat click', async () => {
+    bookingApi.useHoldSeats.mockReturnValue({
+      isPending: false,
+      mutateAsync: vi.fn().mockRejectedValue(new Error('Ghế A1 vừa được khách khác giữ (409)')),
+    });
+
+    renderWithDataRouter();
+
+    const seatA1 = await screen.findByRole('button', { name: /Ghế A1, Ghế thường/i });
+    fireEvent.click(seatA1);
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục chọn bắp nước' }));
+
+    expect(await screen.findByText(/Không thể giữ ghế/i)).toBeInTheDocument();
+    expect(screen.getByText('Ghế A1 vừa được khách khác giữ (409)')).toBeInTheDocument();
+    expect(screen.queryByText(/Bước 2: Chọn combo bắp nước/i)).not.toBeInTheDocument();
+
+    const seatA2 = screen.getByRole('button', { name: /Ghế A2, Ghế thường/i });
+    fireEvent.click(seatA2);
+    expect(screen.queryByText(/Không thể giữ ghế/i)).not.toBeInTheDocument();
+  });
+
+  it('completes Step 1 -> Step 2 -> Step 3 flow with reconciled VND total and preserves combos on PREV_STEP', async () => {
+    renderWithDataRouter();
+
+    const seatA1 = await screen.findByRole('button', { name: /Ghế A1, Ghế thường/i });
+    fireEvent.click(seatA1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục chọn bắp nước' }));
+    expect(await screen.findByText(/Bước 2: Chọn combo bắp nước/i)).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Tăng số lượng Combo Solo' }));
+    expect(screen.getByTestId('summary-grand-total')).toHaveTextContent(/180\.000/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục nhập thông tin' }));
+    expect(await screen.findByText(/Bước 3: Nhập thông tin khách hàng/i)).toBeInTheDocument();
+    expect(screen.getByText('A1')).toBeInTheDocument();
+    expect(screen.getByText(/Combo Solo × 1/)).toBeInTheDocument();
+    expect(screen.getByText(/180\.000/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại chọn bắp nước' }));
+    expect(await screen.findByText(/Bước 2: Chọn combo bắp nước/i)).toBeInTheDocument();
+    expect(await screen.findByTestId('combo-qty-combo-solo')).toHaveTextContent('1');
   });
 });
