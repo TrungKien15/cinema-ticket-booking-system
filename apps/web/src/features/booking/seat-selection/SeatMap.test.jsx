@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { useState } from 'react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -6,8 +7,12 @@ import mockSeatsData from '@/api/__mocks__/seats.json';
 import { BookingPage } from '../BookingPage';
 import { SeatMap } from './SeatMap';
 
-describe('SeatMap Component (Ng2.1)', () => {
+describe('SeatMap Component (Ng2.1 & Ng2.4)', () => {
   const sampleSeats = mockSeatsData.seats;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
 
   it('renders screen indicator, seat matrix, and legend', () => {
     render(<SeatMap seats={sampleSeats} roomName="Phòng Chiếu 01" />);
@@ -142,5 +147,156 @@ describe('SeatMap Component (Ng2.1)', () => {
     expect(screen.getAllByText('A1')).toHaveLength(2);
     expect(screen.getByText(/95\.000/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tiếp tục chọn bắp nước' })).not.toBeDisabled();
+  });
+
+  it('toggles VIP and Couple seat colors cleanly on click and deselect', () => {
+    function ControlledSeatMap() {
+      const [selectedIds, setSelectedIds] = useState([]);
+      const handleToggle = (seat) => {
+        setSelectedIds((prev) =>
+          prev.includes(seat.id) ? prev.filter((id) => id !== seat.id) : [...prev, seat.id]
+        );
+      };
+      return <SeatMap seats={sampleSeats} selectedSeatIds={selectedIds} onToggleSeat={handleToggle} />;
+    }
+
+    render(<ControlledSeatMap />);
+
+    const vipSeat = screen.getByRole('button', { name: /Ghế E1, Ghế VIP/i });
+    expect(vipSeat.className).toContain('bg-amber-200');
+    fireEvent.click(vipSeat);
+    expect(vipSeat).toHaveAttribute('aria-pressed', 'true');
+    expect(vipSeat).toHaveAttribute('data-seat-status', 'selected');
+    expect(vipSeat.className).toContain('bg-indigo-600');
+    expect(vipSeat.className).not.toContain('bg-amber-200');
+
+    fireEvent.click(vipSeat);
+    expect(vipSeat).toHaveAttribute('aria-pressed', 'false');
+    expect(vipSeat).toHaveAttribute('data-seat-status', 'available');
+    expect(vipSeat.className).toContain('bg-amber-200');
+
+    const coupleSeat = screen.getByRole('button', { name: /Ghế G1, Ghế đôi/i });
+    expect(coupleSeat.className).toContain('bg-pink-200');
+    expect(coupleSeat.className).toContain('w-[4.75rem]');
+    fireEvent.click(coupleSeat);
+    expect(coupleSeat).toHaveAttribute('aria-pressed', 'true');
+    expect(coupleSeat).toHaveAttribute('data-seat-status', 'selected');
+    expect(coupleSeat.className).toContain('bg-indigo-600');
+    expect(coupleSeat.className).toContain('w-[4.75rem]');
+
+    fireEvent.click(coupleSeat);
+    expect(coupleSeat).toHaveAttribute('aria-pressed', 'false');
+    expect(coupleSeat.className).toContain('bg-pink-200');
+  });
+
+  it('renders mixed selected seat types and non-color icons for accessibility', () => {
+    const a1 = sampleSeats.find((s) => s.seatCode === 'A1');
+    const e1 = sampleSeats.find((s) => s.seatCode === 'E1');
+    const g1 = sampleSeats.find((s) => s.seatCode === 'G1');
+
+    render(<SeatMap seats={sampleSeats} selectedSeatIds={[a1.id, e1.id, g1.id]} />);
+
+    for (const code of ['A1', 'E1', 'G1']) {
+      const btn = screen.getByRole('button', { name: new RegExp(`Ghế ${code},`) });
+      expect(btn).toHaveAttribute('data-seat-status', 'selected');
+      expect(btn.className).toContain('bg-indigo-600');
+      expect(btn.querySelector('svg')).toBeInTheDocument();
+    }
+
+    const soldSeat = screen.getByRole('button', { name: /Ghế D5,.*đã bán/i });
+    expect(soldSeat).toBeDisabled();
+    expect(soldSeat).toHaveAttribute('data-seat-status', 'sold');
+    expect(soldSeat.className).toContain('bg-slate-700');
+    expect(soldSeat.querySelector('svg')).toBeInTheDocument();
+    expect(soldSeat).not.toHaveTextContent('D5');
+
+    const heldSeat = screen.getByRole('button', { name: /Ghế E5,.*đang được giữ/i });
+    expect(heldSeat).toBeDisabled();
+    expect(heldSeat).toHaveAttribute('data-seat-status', 'held');
+    expect(heldSeat.className).toContain('bg-orange-600');
+    expect(heldSeat.querySelector('svg')).toBeInTheDocument();
+    expect(heldSeat).not.toHaveTextContent('E5');
+  });
+
+  it('sorts rows alphabetically, sorts seat numbers ascending, and marks aisles between blocks', () => {
+    const unsortedSeats = [
+      { id: 'c2', rowLabel: 'C', seatNumber: 2, seatCode: 'C2', seatType: 'standard', blockIndex: 0, status: 'available', priceVnd: 95000 },
+      { id: 'a4', rowLabel: 'A', seatNumber: 4, seatCode: 'A4', seatType: 'standard', blockIndex: 1, status: 'available', priceVnd: 95000 },
+      { id: 'a1', rowLabel: 'A', seatNumber: 1, seatCode: 'A1', seatType: 'standard', blockIndex: 0, status: 'available', priceVnd: 95000 },
+      { id: 'b1', rowLabel: 'B', seatNumber: 1, seatCode: 'B1', seatType: 'standard', blockIndex: 0, status: 'available', priceVnd: 95000 },
+      { id: 'a2', rowLabel: 'A', seatNumber: 2, seatCode: 'A2', seatType: 'standard', blockIndex: 0, status: 'available', priceVnd: 95000 },
+    ];
+
+    render(<SeatMap seats={unsortedSeats} />);
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('data-seat-code'))).toEqual([
+      'A1',
+      'A2',
+      'A4',
+      'B1',
+      'C2',
+    ]);
+
+    const a4Wrapper = buttons[2].parentElement;
+    expect(a4Wrapper.className).toContain('ml-4');
+  });
+
+  it('provides WCAG AA aria-labels with prices and renders SeatLegend outside the scroll area', () => {
+    const { container } = render(<SeatMap seats={sampleSeats} />);
+
+    expect(
+      screen.getByRole('button', { name: /Ghế A1, Ghế thường, 95\.000.*trống/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Ghế E1, Ghế VIP, 120\.000.*trống/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Ghế G1, Ghế đôi, 220\.000.*trống/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Ghế D5,.*đã bán/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Ghế E5,.*đang được giữ/i })
+    ).toBeInTheDocument();
+
+    const scrollContainer = container.querySelector('.overflow-x-auto');
+    const legend = screen.getByLabelText('Chú thích trạng thái ghế');
+    expect(scrollContainer).toBeInTheDocument();
+    expect(scrollContainer.contains(legend)).toBe(false);
+  });
+
+  it('recalculates VND totals and resets CTA state when selecting and deselecting mixed seats on BookingPage', async () => {
+    const testQueryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={testQueryClient}>
+        <MemoryRouter initialEntries={['/booking/66666666-6666-4666-8666-666666666601']}>
+          <Routes>
+            <Route path="/booking/:showtimeId" element={<BookingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    const seatA1 = await screen.findByRole('button', { name: /Ghế A1, Ghế thường/i });
+    const seatE1 = screen.getByRole('button', { name: /Ghế E1, Ghế VIP/i });
+
+    fireEvent.click(seatA1);
+    fireEvent.click(seatE1);
+    expect(screen.getByText('2 ghế')).toBeInTheDocument();
+    expect(screen.getByText(/215\.000/)).toBeInTheDocument();
+
+    fireEvent.click(seatA1);
+    expect(screen.getByText('1 ghế')).toBeInTheDocument();
+    expect(screen.getByText(/120\.000/)).toBeInTheDocument();
+
+    fireEvent.click(seatE1);
+    expect(screen.getByText('0 ghế')).toBeInTheDocument();
+    expect(screen.getByText('Chưa chọn ghế')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tiếp tục chọn bắp nước' })).toBeDisabled();
   });
 });
