@@ -30,6 +30,20 @@ export async function authenticate(req, _res, next) {
 }
 
 /**
+ * Populate req.user if a Bearer token is supplied; leave null for guest requests.
+ */
+export async function optionalAuthenticate(req, _res, next) {
+  try {
+    const token = extractBearerToken(req);
+    req.user = token ? await verifyAccessToken(token) : null;
+    return next();
+  } catch (err) {
+    if (err instanceof AppError) return next(err);
+    return next(new AppError(401, 'UNAUTHORIZED', 'Token không hợp lệ hoặc đã hết hạn'));
+  }
+}
+
+/**
  * Enforce Role-Based Access Control (RBAC) on protected endpoints.
  */
 export function authorize(...allowedRoles) {
