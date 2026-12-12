@@ -17,7 +17,7 @@ export function LoginPage() {
   async function submit(values) {
     try {
       await signIn(values);
-      navigate('/', { replace: true });
+      navigate(state?.returnToAdmin ? '/admin' : '/', { replace: true });
     } catch (error) {
       setError('root', { message: error.message });
     }

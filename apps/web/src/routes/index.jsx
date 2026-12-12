@@ -16,6 +16,18 @@ import {
 
 export const router = createBrowserRouter([
   {
+    path: '/admin',
+    lazy: async () => ({ Component: (await import('@/features/admin/AdminLayout')).AdminLayout }),
+    errorElement: <ErrorBoundary />,
+    HydrateFallback: RouteFallback,
+    children: [
+      { index: true, lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminOverview }) },
+      { path: 'catalog/:resource', lazy: async () => ({ Component: (await import('@/features/admin/AdminCatalogPage')).AdminCatalogPage }) },
+      { path: 'cinemas', lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminCinemas }) },
+      { path: 'cinemas/:cinemaId', lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminCinema }) },
+    ],
+  },
+  {
     path: '/',
     element: <RootLayout />,
     errorElement: <ErrorBoundary />,

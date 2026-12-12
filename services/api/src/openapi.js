@@ -3,6 +3,17 @@ import {
   apiResponseSchema,
   authSessionSchema,
   authUserSchema,
+  adminContextSchema,
+  managedCinemaSchema,
+  adminCatalogQuerySchema,
+  adminMovieFormSchema,
+  adminMovieRowSchema,
+  adminRoomCreateSchema,
+  adminRoomUpdateSchema,
+  adminRoomRowSchema,
+  adminPricingFormSchema,
+  adminPricingRowSchema,
+  adminCatalogMetaSchema,
   bookingLookupSchema,
   bookingTicketSchema,
   changePasswordSchema,
@@ -403,6 +414,65 @@ registry.registerPath({
     409: err('Số tiền thanh toán không khớp'),
   },
 });
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/context',
+  tags: ['Administration'],
+  summary: 'Lấy tài khoản hiện tại và danh sách rạp trong phạm vi quản trị',
+  security: [{ BearerAuth: [] }],
+  responses: {
+    200: ok('Admin nhận toàn bộ rạp, Manager nhận rạp được phân công', adminContextSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Tài khoản bị khóa hoặc thiếu quyền quản trị'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/cinemas/{cinemaId}',
+  tags: ['Administration'],
+  summary: 'Xem thông tin rạp trong phạm vi quản trị',
+  security: [{ BearerAuth: [] }],
+  request: { params: z.object({ cinemaId: z.uuid() }) },
+  responses: {
+    200: ok('Thông tin rạp', managedCinemaSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Thiếu quyền quản trị'),
+    404: err('Rạp không tồn tại hoặc ngoài phạm vi quản lý'),
+  },
+});
+
+for (const resource of [
+  { name: 'movies', row: adminMovieRowSchema, create: adminMovieFormSchema, update: adminMovieFormSchema },
+  { name: 'rooms', row: adminRoomRowSchema, create: adminRoomCreateSchema, update: adminRoomUpdateSchema },
+  { name: 'pricing', row: adminPricingRowSchema, create: adminPricingFormSchema, update: adminPricingFormSchema },
+]) {
+  registry.registerPath({
+    method: 'get', path: `/admin/${resource.name}`, tags: ['Administration'],
+    summary: `Danh sách ${resource.name} có tìm kiếm, lọc và phân trang`,
+    security: [{ BearerAuth: [] }], request: { query: adminCatalogQuerySchema },
+    responses: {
+      200: { description: 'Dữ liệu trong phạm vi quản lý', content: json(z.object({ success: z.literal(true), data: z.array(resource.row), meta: adminCatalogMetaSchema })) },
+      401: err('Chưa đăng nhập'), 403: err('Thiếu quyền quản trị'), 422: err('Bộ lọc không hợp lệ'),
+    },
+  });
+  for (const method of ['post', 'patch']) {
+    registry.registerPath({
+      method, path: `/admin/${resource.name}${method === 'patch' ? '/{id}' : ''}`, tags: ['Administration'],
+      summary: `${method === 'post' ? 'Thêm' : 'Sửa'} ${resource.name}`, security: [{ BearerAuth: [] }],
+      request: {
+        ...(method === 'patch' && { params: z.object({ id: z.uuid() }) }),
+        body: { required: true, content: json(method === 'post' ? resource.create : resource.update) },
+      },
+      responses: {
+        [method === 'post' ? 201 : 200]: ok('Đã lưu dữ liệu', z.object({ id: z.uuid() })),
+        401: err('Chưa đăng nhập'), 403: err('Chỉ Admin được sửa phim và bảng giá, Manager được sửa phòng thuộc rạp mình'),
+        404: err('Dữ liệu không tồn tại hoặc ngoài phạm vi'), 409: err('Dữ liệu trùng hoặc phòng đã có suất chiếu'), 422: err('Dữ liệu không hợp lệ'),
+      },
+    });
+  }
+}
 
 export const openApiDocument = new OpenApiGeneratorV31(registry.definitions).generateDocument({
   openapi: '3.1.0',

@@ -5,3 +5,5 @@ export * from './schemas/catalog.js';
 export * from './schemas/booking-hold.js';
 export * from './schemas/payment.js';
 export * from './schemas/booking-lookup.js';
+export * from './schemas/admin.js';
+export * from './schemas/admin-catalog.js';
