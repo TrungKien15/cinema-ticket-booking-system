@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { PAYMENT_SERVICE_TOKEN } from '@cinema/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { app } from '../src/app.js';
+import { createApp } from '../src/app.js';
 import { db } from '../src/config/db.js';
-import { env } from '../src/config/env.js';
+import { paymentHeaders, serviceTokenPublicKey } from './fixtures/service-token.js';
 
-const api = request(app);
+const api = request(createApp({ serviceTokenPublicKey }));
 const basePath = '/api/v1/payments';
 const amountVnd = 95_000;
 const path = (transactionCode) => `${basePath}/${transactionCode}/attempts`;
 
-function submitAttempt(transactionCode, body) {
-  return api.post(path(transactionCode)).set('X-Internal-Api-Key', env.INTERNAL_API_KEY).send(body);
+async function submitAttempt(transactionCode, body) {
+  return api.post(path(transactionCode)).set(await paymentHeaders(PAYMENT_SERVICE_TOKEN.CREATE_ATTEMPT)).send(body);
 }
 
 function attempt(outcome = 'succeeded', method = 'card') {
@@ -20,7 +21,7 @@ function attempt(outcome = 'succeeded', method = 'card') {
 
 async function createIntent() {
   const response = await api.post(`${basePath}/create-intent`)
-    .set('X-Internal-Api-Key', env.INTERNAL_API_KEY)
+    .set(await paymentHeaders(PAYMENT_SERVICE_TOKEN.CREATE_INTENT))
     .send({ bookingId: randomUUID(), amountVnd });
   expect(response.status).toBe(201);
   return response.body.data;
@@ -47,7 +48,7 @@ describe('payment attempt HTTP contract', () => {
     const response = await api.get('/openapi.json');
     const operation = response.body.paths['/payments/{transactionCode}/attempts']?.post;
 
-    expect(operation.security).toEqual([{ InternalApiKey: [] }]);
+    expect(operation.security).toEqual([{ InternalApiKey: [], CoreServiceToken: [] }]);
     expect(operation.parameters).toContainEqual(expect.objectContaining({
       name: 'transactionCode', in: 'path', required: true,
     }));

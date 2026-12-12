@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
+import { PAYMENT_SERVICE_TOKEN } from '@cinema/shared';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { app, createApp } from '../src/app.js';
+import { createApp } from '../src/app.js';
 import { db } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
+import { paymentHeaders, serviceTokenPublicKey } from './fixtures/service-token.js';
 
 const path = '/api/v1/payments/create-intent';
 const amountVnd = 95000;
+const app = createApp({ serviceTokenPublicKey });
 
-function createIntent(bookingId, amount = amountVnd) {
-  return request(app).post(path).set('X-Internal-Api-Key', env.INTERNAL_API_KEY)
+async function createIntent(bookingId, amount = amountVnd) {
+  return request(app).post(path).set(await paymentHeaders(PAYMENT_SERVICE_TOKEN.CREATE_INTENT))
     .send({ bookingId, amountVnd: amount });
 }
 
@@ -36,7 +39,7 @@ describe('POST /payments/create-intent HTTP boundary', () => {
   });
 
   it('reports invalid JSON without exposing parser details', async () => {
-    const response = await request(app).post(path).set('X-Internal-Api-Key', env.INTERNAL_API_KEY)
+    const response = await request(app).post(path).set(await paymentHeaders(PAYMENT_SERVICE_TOKEN.CREATE_INTENT))
       .type('json').send('{"input":');
 
     expect(response.status).toBe(400);
@@ -44,7 +47,7 @@ describe('POST /payments/create-intent HTTP boundary', () => {
   });
 
   it('rejects a request body over 16 KiB', async () => {
-    const response = await request(app).post(path).set('X-Internal-Api-Key', env.INTERNAL_API_KEY)
+    const response = await request(app).post(path).set(await paymentHeaders(PAYMENT_SERVICE_TOKEN.CREATE_INTENT))
       .send({ bookingId: randomUUID(), amountVnd, padding: 'a'.repeat(16 * 1024) });
 
     expect(response.status).toBe(413);
@@ -58,7 +61,7 @@ describe('POST /payments/create-intent HTTP boundary', () => {
     expect(response.status).toBe(200);
     expect(response.body.openapi).toMatch(/^3\.1\./);
     expect(response.body.servers).toContainEqual({ url: '/api/v1' });
-    expect(operation.security).toContainEqual({ InternalApiKey: [] });
+    expect(operation.security).toEqual([{ InternalApiKey: [], CoreServiceToken: [] }]);
     expect(operation.requestBody.content['application/json'].schema).toMatchObject({
       required: ['bookingId', 'amountVnd'],
     });

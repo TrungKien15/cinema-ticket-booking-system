@@ -2,9 +2,20 @@
 
 Dịch vụ thanh toán giả lập chạy ở cổng `4002` và dùng database riêng `cinema_payment`. Đặc tả sinh từ schema Zod dùng chung tại `GET /openapi.json`.
 
+## Xác thực lời gọi từ Core
+
+Core gửi cả `X-Internal-Api-Key` lẫn `Authorization: Bearer <token>` khi tạo phiên hoặc gửi một lần thử. Token do Core ký bằng Ed25519 và chỉ có hiệu lực tối đa 60 giây. Các giá trị `iss=cinema-api`, `aud=cinema-payment-api` và quyền cho từng thao tác được xuất qua `PAYMENT_SERVICE_TOKEN` trong `@cinema/shared`.
+
+| Endpoint | Scope |
+| --- | --- |
+| `POST /api/v1/payments/create-intent` | `payments:create-intent` |
+| `POST /api/v1/payments/{transactionCode}/attempts` | `payments:attempts:write` |
+
+Khóa riêng nằm ở Core. Điền khóa công khai Ed25519 vào `PAYMENT_SERVICE_TOKEN_PUBLIC_KEY` dưới dạng SPKI DER mã hóa base64. Có thể lấy giá trị từ khóa riêng của Core bằng `openssl pkey -in core-ed25519.pem -pubout -outform DER | openssl base64 -A`. Dùng cặp khóa riêng cho từng môi trường. Thiếu khóa công khai thì API ghi trả `503`, còn health check và OpenAPI vẫn truy cập được. Token sai hoặc hết hạn trả `401`, token thiếu scope trả `403`.
+
 ## Tạo phiên thanh toán
 
-Core gọi `POST /payments/create-intent` theo URL dịch vụ đã cấu hình với tiền tố `/api/v1`. Route cũng nhận đường dẫn `/payments/create-intent` trực tiếp. Header `X-Internal-Api-Key` phải khớp `INTERNAL_API_KEY` của Payment. Core giữ khóa trên server, xác minh đơn còn giữ ghế và tính tổng tiền trước khi gọi Payment. Core có thể gửi `X-Request-Id` để hai dịch vụ dùng cùng mã log.
+Core gọi `POST /payments/create-intent` theo URL dịch vụ đã cấu hình với tiền tố `/api/v1`. Route cũng nhận đường dẫn `/payments/create-intent` trực tiếp. Core xác minh đơn còn giữ ghế và tính tổng tiền trước khi gọi Payment. Core có thể gửi `X-Request-Id` để hai dịch vụ dùng cùng mã log.
 
 ```json
 {
@@ -32,7 +43,7 @@ Core dùng `expiresAt` để đồng bộ hạn giữ ghế và gửi dữ liệ
 
 ## Giả lập một lần thanh toán
 
-Core gọi `POST /api/v1/payments/{transactionCode}/attempts` với cùng header `X-Internal-Api-Key`. Dùng `transactionCode` của phiên đã tạo. Cơ chế giả lập nhận tên phương thức và kết quả cần mô phỏng. Số tiền lấy từ phiên trong PostgreSQL.
+Core gọi `POST /api/v1/payments/{transactionCode}/attempts` với `transactionCode` của phiên đã tạo. Cơ chế giả lập nhận tên phương thức và kết quả cần mô phỏng. Số tiền lấy từ phiên trong PostgreSQL.
 
 ```json
 {
