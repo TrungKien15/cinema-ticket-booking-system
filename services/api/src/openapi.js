@@ -374,6 +374,16 @@ registry.registerPath({
   },
 });
 
+registry.registerPath({
+  method: 'get',
+  path: '/combos',
+  tags: ['Showtimes'],
+  summary: 'Danh sách combo bắp nước đang bán',
+  responses: {
+    200: ok('Danh sách combo bắp nước khả dụng', z.array(z.any())),
+  },
+});
+
 // Seat Hold & Payment Webhook
 registry.registerPath({
   method: 'post',
