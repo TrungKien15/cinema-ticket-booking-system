@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { enqueuePaymentSucceeded } from '../webhooks/outbox.js';
 
 const failureCodes = {
   succeeded: null,
@@ -13,7 +14,7 @@ export async function createPaymentAttempt(transactionCode, { attemptId, method,
   return db.transaction(async (trx) => {
     const payments = trx('payments').where({ id: transactionCode });
     // Serialize attempts for this payment while leaving other payments independent.
-    const payment = await payments.clone().forUpdate().first('id', 'amount_vnd', 'status', 'expires_at');
+    const payment = await payments.clone().forUpdate().first('id', 'booking_id', 'amount_vnd', 'status', 'expires_at');
     if (!payment) return { error: 'PAYMENT_INTENT_NOT_FOUND' };
 
     const existing = await trx('payment_transactions')
@@ -48,7 +49,7 @@ export async function createPaymentAttempt(transactionCode, { attemptId, method,
       return { error: 'PAYMENT_INTENT_EXPIRED' };
     }
 
-    await trx('payment_transactions').insert({
+    const [transaction] = await trx('payment_transactions').insert({
       payment_id: payment.id,
       attempt_id: attemptId,
       kind: 'charge',
@@ -57,7 +58,17 @@ export async function createPaymentAttempt(transactionCode, { attemptId, method,
       amount_vnd: payment.amount_vnd,
       failure_code: failureCode,
       created_at: trx.raw('clock_timestamp()'),
-    });
+    }).returning('created_at');
+
+    if (status === 'succeeded') {
+      await enqueuePaymentSucceeded(trx, {
+        bookingId: payment.booking_id,
+        transactionCode: payment.id,
+        amountVnd: payment.amount_vnd,
+        method,
+        occurredAt: transaction.created_at,
+      });
+    }
 
     return { created: true, data };
   });

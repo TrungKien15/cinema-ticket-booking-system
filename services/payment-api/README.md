@@ -50,6 +50,12 @@ Core gọi `POST /api/v1/payments/{transactionCode}/attempts` với cùng header
 
 API giới hạn 300 yêu cầu/phút/IP toàn dịch vụ và 30 yêu cầu/phút/IP cho mỗi route thanh toán, tính chung đường dẫn có và không có tiền tố `/api/v1` của route đó. Mỗi tiến trình giữ bộ đếm riêng dựa trên IP kết nối trực tiếp. Body JSON tối đa 16 KiB. Kết nối PostgreSQL giới hạn mỗi câu lệnh ở 5 giây. Route trả `401` nếu thiếu hoặc sai khóa, `422` cho dữ liệu sai, `413` nếu body quá lớn và `429` nếu vượt tần suất.
 
+## Gửi kết quả thanh toán sang Core
+
+Payment lưu sự kiện `payment.succeeded` vào `payment_webhook_outbox` cùng giao dịch thu tiền. Tiến trình gửi lấy sự kiện còn chờ từ PostgreSQL khi dịch vụ chạy. Đặt `CORE_API_URL` tới URL gốc API của Core (gồm `/api/v1`) và cấu hình cùng `WEBHOOK_HMAC_SECRET` cho hai dịch vụ. Payment gửi tới `/webhooks/payment` theo cấu trúc trong `@cinema/shared`.
+
+Mỗi lần gửi dùng thời điểm gửi và chữ ký mới. `eventId`, `occurredAt` và nội dung sự kiện được giữ theo bản ghi đã lưu. HTTP `2xx` xác nhận đã gửi, kể cả khi Core nhận diện sự kiện trùng. Payment lên lịch gửi lại sau lỗi kết nối, `408`, `429` hoặc `5xx`, với khoảng chờ tăng tới tối đa 5 phút. Các phản hồi khác được lưu dưới dạng lỗi để kiểm tra.
+
 ## CSDL và kiểm thử
 
 `payments` lưu phiên và có ràng buộc duy nhất theo `booking_id`. `payment_transactions` lưu từng lần thử thanh toán theo `attempt_id` và lịch sử hoàn tiền. PostgreSQL chỉ cho phép một giao dịch thu tiền thành công trên mỗi phiên. `refund_requests` lưu yêu cầu hoàn tiền. Cả hai bảng sau tham chiếu `payments` trong `cinema_payment`. UUID đặt chỗ do Core quản lý.
