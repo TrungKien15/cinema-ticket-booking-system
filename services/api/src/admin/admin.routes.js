@@ -6,6 +6,7 @@ import { authenticate, authorize, scopeToCinema } from '../middlewares/auth.js';
 import { noStore } from '../middlewares/security.js';
 import { AppError, sendSuccess } from '../utils/errors.js';
 import { getManagedCinema, listManagedCinemas } from './admin.service.js';
+import { createAdminCatalogRouter } from './admin-catalog.routes.js';
 
 export function createAdminRouter() {
   const router = Router();
@@ -23,6 +24,7 @@ export function createAdminRouter() {
     }
   });
   router.use(authorize('admin', 'manager'));
+  router.use(createAdminCatalogRouter());
 
   router.get('/context', async (req, res, next) => {
     try {
