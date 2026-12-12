@@ -15,6 +15,7 @@ import { createGenresRouter, createMoviesRouter } from './catalog/movies.routes.
 import { createShareRouter } from './catalog/share.routes.js';
 import { createShowtimesRouter } from './catalog/showtimes.routes.js';
 import { createWebhooksRouter } from './webhooks/payment-webhook.routes.js';
+import { createAdminRouter } from './admin/admin.routes.js';
 import { API_BASE_PATH, openApiDocument } from './openapi.js';
 import { allowedOrigins, createRateLimiter } from './middlewares/security.js';
 import { AppError, sendError } from './utils/errors.js';
@@ -101,6 +102,7 @@ export function createApp({ enableRateLimit = true } = {}) {
   app.use(`${API_BASE_PATH}/genres`, createGenresRouter());
   app.use(`${API_BASE_PATH}/movies`, createMoviesRouter());
   app.use(`${API_BASE_PATH}/showtimes`, createShowtimesRouter());
+  app.use(`${API_BASE_PATH}/admin`, createAdminRouter());
 
   // 404 handler
   app.use((req, res) => {
