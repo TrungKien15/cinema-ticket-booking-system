@@ -4,6 +4,7 @@ import * as m1 from '../src/db/migrations/202612020001_create_cinemas_and_users.
 import * as m2 from '../src/db/migrations/202612020002_create_rooms_and_seats.js';
 import * as m3 from '../src/db/migrations/202612020003_create_movies_and_showtimes.js';
 import * as m4 from '../src/db/migrations/202612020004_create_concessions_and_bookings.js';
+import * as m5 from '../src/db/migrations/202612110001_add_seat_holds_and_webhook_events.js';
 import { buildRoomSeats, seed } from '../src/db/seeds/01_initial_core_data.js';
 
 function createChainableColumnMock() {
@@ -39,9 +40,14 @@ function createMockKnex() {
     );
   };
 
+  const alteredTables = [];
   const schema = {
     createTable: vi.fn(async (name, cb) => {
       createdTables.push(name);
+      cb(tableBuilder());
+    }),
+    alterTable: vi.fn(async (name, cb) => {
+      alteredTables.push(name);
       cb(tableBuilder());
     }),
     dropTableIfExists: vi.fn(async (name) => {
@@ -70,7 +76,7 @@ function createMockKnex() {
     transaction: vi.fn(async (cb) => cb(trxFn)),
   });
 
-  return { knexMock, createdTables, droppedTables, rawStatements, insertedData, deletedTables };
+  return { knexMock, createdTables, alteredTables, droppedTables, rawStatements, insertedData, deletedTables };
 }
 
 describe('Core DB Knex Configuration', () => {
@@ -94,13 +100,14 @@ describe('Core DB Knex Configuration', () => {
 });
 
 describe('Core DB Migrations', () => {
-  it('creates all 15 core tables across migrations 001-004 and drops them cleanly on rollback', async () => {
-    const { knexMock, createdTables, droppedTables, rawStatements } = createMockKnex();
+  it('creates all 16 core tables across migrations 001-005 and drops them cleanly on rollback', async () => {
+    const { knexMock, createdTables, alteredTables, droppedTables, rawStatements } = createMockKnex();
 
     await m1.up(knexMock);
     await m2.up(knexMock);
     await m3.up(knexMock);
     await m4.up(knexMock);
+    await m5.up(knexMock);
 
     expect(createdTables).toEqual([
       'cinemas',
@@ -118,10 +125,13 @@ describe('Core DB Migrations', () => {
       'bookings',
       'booking_seats',
       'booking_concessions',
+      'processed_webhook_events',
     ]);
+    expect(alteredTables).toContain('bookings');
 
     expect(rawStatements.some((sql) => sql.includes('idx_booking_seats_active_unique'))).toBe(true);
 
+    await m5.down(knexMock);
     await m4.down(knexMock);
     await m3.down(knexMock);
     await m2.down(knexMock);

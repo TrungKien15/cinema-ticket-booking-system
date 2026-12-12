@@ -9,10 +9,13 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { createAuthRouter } from './auth/auth.routes.js';
 import { createBookingLookupRouter } from './bookings/booking-lookup.routes.js';
+import { createSeatHoldRouter } from './bookings/seat-hold.routes.js';
 import { createCinemasRouter, createRoomsRouter } from './catalog/cinemas.routes.js';
 import { createGenresRouter, createMoviesRouter } from './catalog/movies.routes.js';
 import { createShareRouter } from './catalog/share.routes.js';
 import { createShowtimesRouter } from './catalog/showtimes.routes.js';
+import { createWebhooksRouter } from './webhooks/payment-webhook.routes.js';
+import { createAdminRouter } from './admin/admin.routes.js';
 import { API_BASE_PATH, openApiDocument } from './openapi.js';
 import { allowedOrigins, createRateLimiter } from './middlewares/security.js';
 import { AppError, sendError } from './utils/errors.js';
@@ -45,7 +48,14 @@ export function createApp({ enableRateLimit = true } = {}) {
   }
 
   app.use(cookieParser());
-  app.use(express.json({ limit: '64kb' }));
+  app.use(
+    express.json({
+      limit: '64kb',
+      verify: (req, _res, buf) => {
+        req.rawBody = buf.toString('utf8');
+      },
+    })
+  );
 
   app.use(
     pinoHttp({
@@ -84,12 +94,15 @@ export function createApp({ enableRateLimit = true } = {}) {
 
   // API v1 Routes
   app.use(`${API_BASE_PATH}/auth`, createAuthRouter({ enableRateLimit }));
+  app.use(`${API_BASE_PATH}/bookings`, createSeatHoldRouter({ enableRateLimit }));
   app.use(`${API_BASE_PATH}/bookings`, createBookingLookupRouter({ enableRateLimit }));
+  app.use(`${API_BASE_PATH}/webhooks`, createWebhooksRouter());
   app.use(`${API_BASE_PATH}/cinemas`, createCinemasRouter());
   app.use(`${API_BASE_PATH}/rooms`, createRoomsRouter());
   app.use(`${API_BASE_PATH}/genres`, createGenresRouter());
   app.use(`${API_BASE_PATH}/movies`, createMoviesRouter());
   app.use(`${API_BASE_PATH}/showtimes`, createShowtimesRouter());
+  app.use(`${API_BASE_PATH}/admin`, createAdminRouter());
 
   // 404 handler
   app.use((req, res) => {

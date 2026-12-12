@@ -23,6 +23,9 @@ const ticketDetails = z.object({
     name: label,
     quantity: z.number().int().positive(),
   })).default([]),
+  customerName: z.string().trim().nullish(),
+  customerEmail: z.string().trim().pipe(z.union([z.literal(''), z.email()])).nullish(),
+  notes: z.string().trim().nullish(),
 });
 
 const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -36,8 +39,10 @@ function escapeHtml(text) {
  * The caller provides the recipient, sender and issued verification token.
  */
 export async function buildTicketEmail(ticket) {
-  const { cinemaName, movieTitle, showtimeStartsAt, roomName, seatCodes, combos } =
-    ticketDetails.parse(ticket);
+  const {
+    cinemaName, movieTitle, showtimeStartsAt, roomName, seatCodes, combos,
+    customerName, customerEmail, notes,
+  } = ticketDetails.parse(ticket);
   const qrImage = await generateTicketQr(ticket);
   const showtime = new Date(showtimeStartsAt);
   const screening = `${showTime.format(showtime)} · ${showDate.format(showtime)}`;
@@ -50,7 +55,10 @@ export async function buildTicketEmail(ticket) {
     ['Phòng chiếu', roomName],
     ['Ghế', seatCodes.join(', ')],
     ['Bắp nước', comboSummary],
-  ];
+    ['Khách hàng', customerName],
+    ['Email', customerEmail],
+    ['Ghi chú', notes],
+  ].filter(([, value]) => value);
   const id = randomUUID();
   const logoCid = `logo.${id}@cinema.ticket`;
   const qrCid = `qr.${id}@cinema.ticket`;
@@ -60,7 +68,7 @@ export async function buildTicketEmail(ticket) {
     <tr>
       <td valign="top" style="padding:7px 12px 7px 0;color:#475569;font-size:14px;">${name}</td>
       <td valign="top" style="padding:7px 0;color:#0f172a;font-size:15px;font-weight:600;overflow-wrap:anywhere;">
-        ${escapeHtml(value)}
+        ${escapeHtml(value).replace(/\r\n?|\n/g, '<br>')}
       </td>
     </tr>`).join('');
 

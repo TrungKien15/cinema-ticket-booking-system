@@ -38,6 +38,11 @@ export function Footer() {
                   Tài khoản thành viên
                 </Link>
               </li>
+              <li>
+                <Link to="/admin" className="hover:text-indigo-700 transition-colors">
+                  Cổng quản trị rạp
+                </Link>
+              </li>
             </ul>
           </div>
 

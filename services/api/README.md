@@ -25,14 +25,15 @@ Dịch vụ backend chính của hệ thống **Cinema Ticket Booking System** c
   - `GET /cinemas/:cinemaId/rooms`, `POST /cinemas/:cinemaId/rooms` (Admin), `GET /rooms/:roomId/seats`, `PUT /rooms/:roomId/seats` (Admin)
 - **Movies & Genres (`/api/v1`):** `GET /genres`, `GET /movies`, `GET /movies/search`, `GET /movies/:movieIdOrSlug`, `POST /movies` (Admin), `PATCH /movies/:movieId` (Admin)
 - **Showtimes (`/api/v1`):** `GET /showtimes`, `GET /showtimes/:showtimeId`, `GET /showtimes/:showtimeId/seats`, `POST /showtimes` (Admin/Manager), `PATCH /showtimes/:showtimeId` (Admin/Manager)
-- **Bookings (`/api/v1/bookings`):** `POST /lookup`
+- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /lookup`
+- **Webhooks (`/api/v1/webhooks`):** `POST /payment` (HMAC-SHA256 + anti-replay 5 phút + idempotent `eventId`)
 
 ## 3. Bảng dữ liệu (`cinema_core`)
 Chi tiết ERD xem tại [docs/erd-core-db.md](../../docs/erd-core-db.md).
 - **Xác thực & Rạp:** `cinemas`, `users`, `refresh_tokens`, `email_verification_tokens`
 - **Phòng & Ghế:** `rooms`, `seats`
 - **Phim & Lịch chiếu:** `genres`, `movies`, `movie_genres`, `pricing_rules`, `showtimes`
-- **Đặt vé & Bắp nước:** `concessions`, `bookings`, `booking_seats`, `booking_concessions`
+- **Đặt vé & Webhook:** `concessions`, `bookings`, `booking_seats`, `booking_concessions`, `processed_webhook_events`
 
 ## 4. Lệnh Migration, Seed & Kiểm thử
 ```bash
@@ -41,3 +42,22 @@ npm run seed:run --workspace=@cinema/api
 npm test --workspace=@cinema/api
 npm run test:coverage --workspace=@cinema/api
 ```
+
+## 5. Portal Admin và Manager
+
+Truy cập `/admin` ở frontend qua liên kết “Cổng quản trị rạp” trong footer. Sau khi đăng nhập từ portal, người dùng được đưa về trang tổng quan. Các trang `/admin/cinemas` và `/admin/cinemas/:cinemaId` hiển thị danh sách và chi tiết rạp trong phạm vi được cấp.
+
+- `GET /api/v1/admin/context` trả tài khoản hiện tại và các rạp được phép xem. Admin nhận toàn bộ rạp, Manager nhận rạp được phân công.
+- `GET /api/v1/admin/cinemas/:cinemaId` trả chi tiết rạp. Manager truy cập rạp khác nhận 404.
+
+Hai endpoint yêu cầu Bearer JWT, kiểm tra lại role, trạng thái tài khoản và rạp được giao từ cơ sở dữ liệu ở mỗi yêu cầu. Tài khoản bị khóa hoặc Manager chưa được giao rạp nhận 403. Phản hồi dùng `Cache-Control: no-store`. Đặc tả có tại `/openapi.json` và `/api/docs`.
+
+## Quản lý phim, phòng chiếu và bảng giá vé (Nh2.2)
+
+Portal có ba trang `/admin/catalog/movies`, `/admin/catalog/rooms` và `/admin/catalog/pricing`. Mỗi trang dùng DataTable với tìm kiếm, bộ lọc và phân trang phía server, cùng form thêm/sửa có kiểm tra Zod.
+
+Các endpoint `GET /api/v1/admin/movies`, `/admin/rooms`, `/admin/pricing` nhận `page`, `pageSize`, `q`, `status`. Phòng và bảng giá hỗ trợ thêm `format`, danh sách phòng hỗ trợ `cinemaId`. Endpoint tương ứng hỗ trợ `POST` để thêm và `PATCH /:id` để cập nhật. Đặc tả chi tiết có trong `/openapi.json` và `/api/docs`.
+
+Admin sửa được cả ba danh mục. Manager xem phim và bảng giá dùng chung, thêm/sửa phòng trong rạp được giao. Backend kiểm tra tài khoản hiện tại ở mỗi yêu cầu và trả 404 khi Manager truy cập phòng hoặc rạp ngoài phạm vi. Bảng giá dùng chung theo tổ hợp định dạng, loại ghế và loại ngày, mỗi tổ hợp có một bản ghi.
+
+Thêm phòng dùng lại giao dịch tạo phòng và sơ đồ ghế của catalog. Khi cập nhật, phòng đã có suất chiếu giữ định dạng hiện tại. Phòng và bảng giá có trạng thái hoạt động, phim có trạng thái sắp chiếu, đang chiếu và đã kết thúc. Dữ liệu trùng trả 409 để người dùng điều chỉnh form.
