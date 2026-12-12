@@ -6,6 +6,7 @@ import {
   paymentAttemptParamsSchema,
   paymentAttemptSchema,
   paymentIntentSchema,
+  PAYMENT_SERVICE_TOKEN,
 } from '@cinema/shared';
 import { z } from 'zod';
 
@@ -20,6 +21,13 @@ registry.registerComponent('securitySchemes', 'InternalApiKey', {
   in: 'header',
   name: INTERNAL_API_KEY_HEADER,
 });
+registry.registerComponent('securitySchemes', 'CoreServiceToken', {
+  type: 'http',
+  scheme: 'bearer',
+  bearerFormat: 'JWT',
+});
+
+const serviceSecurity = [{ InternalApiKey: [], CoreServiceToken: [] }];
 
 const json = (schema) => ({ 'application/json': { schema } });
 const success = (schema, description) => ({
@@ -36,20 +44,22 @@ const error = (description) => ({
 
 const commonErrorResponses = {
   400: error('Malformed JSON'),
-  401: error('Missing or invalid internal API key'),
-  403: error('Origin not allowed'),
+  401: error('Missing or invalid internal API key or Core service token'),
+  403: error('Origin not allowed or service scope is insufficient'),
   413: error('Request body exceeds 16 KiB'),
   415: error('Unsupported body encoding'),
   422: error('Request data does not match the contract'),
   429: error('Request rate limit exceeded'),
   500: error('Internal server error'),
+  503: error('Core service-token verification key is not configured'),
 };
 
 registry.registerPath({
   method: 'post',
   path: CREATE_INTENT_PATH,
   summary: 'Create a 15-minute payment intent for a Core booking',
-  security: [{ InternalApiKey: [] }],
+  description: `Required service scope: ${PAYMENT_SERVICE_TOKEN.CREATE_INTENT}`,
+  security: serviceSecurity,
   request: { body: { required: true, content: json(createPaymentIntentSchema) } },
   responses: {
     ...commonErrorResponses,
@@ -63,7 +73,8 @@ registry.registerPath({
   method: 'post',
   path: PAYMENT_ATTEMPTS_PATH.replace(':transactionCode', '{transactionCode}'),
   summary: 'Simulate one payment attempt for an existing intent',
-  security: [{ InternalApiKey: [] }],
+  description: `Required service scope: ${PAYMENT_SERVICE_TOKEN.CREATE_ATTEMPT}`,
+  security: serviceSecurity,
   request: {
     params: paymentAttemptParamsSchema,
     body: { required: true, content: json(createPaymentAttemptSchema) },

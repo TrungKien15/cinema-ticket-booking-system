@@ -1,4 +1,5 @@
 export * from './constants/roles.js';
+export * from './constants/payment-service-token.js';
 export * from './schemas/common.js';
 export * from './schemas/auth.js';
 export * from './schemas/catalog.js';

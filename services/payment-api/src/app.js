@@ -5,7 +5,8 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import { createPaymentAttemptSchema, createPaymentIntentSchema, paymentAttemptParamsSchema } from '@cinema/shared';
+import { createPaymentAttemptSchema, createPaymentIntentSchema, paymentAttemptParamsSchema, PAYMENT_SERVICE_TOKEN } from '@cinema/shared';
+import { loadServiceTokenPublicKey, readServiceTokenScopes } from './auth/service-token.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { API_BASE_PATH, CREATE_INTENT_PATH, INTERNAL_API_KEY_HEADER, PAYMENT_ATTEMPTS_PATH, openApiDocument } from './openapi.js';
@@ -37,7 +38,29 @@ function requireInternalKey(req, res, next) {
   next();
 }
 
-function protectPaymentRoute() {
+function requireServiceToken(publicKey, requiredScope) {
+  return async (req, res, next) => {
+    if (!publicKey) {
+      return sendError(res, 503, 'SERVICE_TOKEN_UNCONFIGURED', 'Khóa xác thực dịch vụ chưa được cấu hình');
+    }
+
+    const token = /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') ?? '')?.[1];
+    let scopes;
+    try {
+      if (!token) return sendError(res, 401, 'INVALID_SERVICE_TOKEN', 'Token dịch vụ không hợp lệ');
+      scopes = await readServiceTokenScopes(token, publicKey);
+    } catch {
+      return sendError(res, 401, 'INVALID_SERVICE_TOKEN', 'Token dịch vụ không hợp lệ');
+    }
+
+    if (!scopes.includes(requiredScope)) {
+      return sendError(res, 403, 'INSUFFICIENT_SERVICE_SCOPE', 'Token dịch vụ không đủ phạm vi truy cập');
+    }
+    next();
+  };
+}
+
+function protectPaymentRoute(publicKey, requiredScope) {
   return [
     (_req, res, next) => {
       res.set('Cache-Control', 'no-store');
@@ -45,6 +68,7 @@ function protectPaymentRoute() {
     },
     limitPerMinute(30),
     requireInternalKey,
+    requireServiceToken(publicKey, requiredScope),
     express.json({ limit: '16kb', inflate: false }),
   ];
 }
@@ -95,7 +119,8 @@ const requestErrors = new Map([
   ['charset.unsupported', [415, 'UNSUPPORTED_ENCODING', 'Bảng mã không được hỗ trợ']],
 ]);
 
-export function createApp() {
+export function createApp({ serviceTokenPublicKey = env.PAYMENT_SERVICE_TOKEN_PUBLIC_KEY } = {}) {
+  const publicKey = loadServiceTokenPublicKey(serviceTokenPublicKey);
   const app = express();
   app.use(helmet());
   app.use(pinoHttp({
@@ -130,12 +155,12 @@ export function createApp() {
   app.get('/openapi.json', (_req, res) => res.json(openApiDocument));
   app.post(
     [API_BASE_PATH + CREATE_INTENT_PATH, CREATE_INTENT_PATH],
-    ...protectPaymentRoute(),
+    ...protectPaymentRoute(publicKey, PAYMENT_SERVICE_TOKEN.CREATE_INTENT),
     handleCreateIntent,
   );
   app.post(
     [API_BASE_PATH + PAYMENT_ATTEMPTS_PATH, PAYMENT_ATTEMPTS_PATH],
-    ...protectPaymentRoute(),
+    ...protectPaymentRoute(publicKey, PAYMENT_SERVICE_TOKEN.CREATE_ATTEMPT),
     handleCreateAttempt,
   );
 

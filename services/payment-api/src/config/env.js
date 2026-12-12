@@ -16,6 +16,7 @@ const envSchema = z.object({
   INTERNAL_API_KEY: isTest
     ? z.string().min(16).default('test_internal_api_key_12345')
     : z.string().min(16),
+  PAYMENT_SERVICE_TOKEN_PUBLIC_KEY: z.string().trim().default(''),
   WEBHOOK_HMAC_SECRET: isTest
     ? z.string().default('test_webhook_hmac_secret_key_12345')
     : z.string().min(16),
