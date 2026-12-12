@@ -417,7 +417,11 @@ registry.registerPath({
   security: [{ WebhookHmac: [] }],
   request: { body: { required: true, content: json(paymentWebhookEventSchema) } },
   responses: {
-    200: ok('Đã tiếp nhận sự kiện webhook', z.object({ received: z.boolean(), duplicate: z.boolean() })),
+    200: ok('Đã tiếp nhận sự kiện webhook', z.object({
+      received: z.boolean(),
+      duplicate: z.boolean(),
+      reconciliationRequired: z.literal(true).optional(),
+    })),
     400: err('Header X-Webhook-Event-Id không khớp payload'),
     401: err('Thiếu header, sai chữ ký HMAC hoặc quá giới hạn 5 phút'),
     404: err('Không tìm thấy đơn đặt vé'),

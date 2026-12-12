@@ -35,6 +35,8 @@ async function releaseExpiredShowtimeHolds(trx, showtimeId, now) {
     .where({ showtime_id: showtimeId, status: 'pending' })
     .whereNotNull('hold_expires_at')
     .where('hold_expires_at', '<=', now)
+    .orderBy('id')
+    .forUpdate()
     .select('id');
 
   if (expiredBookings.length === 0) return;
@@ -163,28 +165,23 @@ export async function holdSeats({ showtimeId, seatIds, holdToken = null, userId 
 }
 
 export async function releaseSeats({ showtimeId, holdToken }) {
-  const query = db('bookings').where({ hold_token: holdToken, status: 'pending' });
-  if (showtimeId) query.where({ showtime_id: showtimeId });
-  const booking = await query.first('id', 'showtime_id');
+  return db.transaction(async (trx) => {
+    const query = trx('bookings').where({ hold_token: holdToken, status: 'pending' });
+    if (showtimeId) query.where({ showtime_id: showtimeId });
+    const booking = await query.forUpdate().first('id', 'showtime_id');
 
-  if (!booking) {
-    return { released: false, showtimeId: showtimeId ?? null, holdToken };
-  }
+    if (!booking) {
+      return { released: false, showtimeId: showtimeId ?? null, holdToken };
+    }
 
-  const now = new Date();
-  await db.transaction(async (trx) => {
     await trx('booking_seats')
       .where({ booking_id: booking.id, status: 'held' })
       .update({ status: 'released' });
 
     await trx('bookings')
-      .where({ id: booking.id, status: 'pending' })
-      .update({ status: 'expired', updated_at: now });
-  });
+      .where({ id: booking.id })
+      .update({ status: 'expired', updated_at: new Date() });
 
-  return {
-    released: true,
-    showtimeId: booking.showtime_id,
-    holdToken,
-  };
+    return { released: true, showtimeId: booking.showtime_id, holdToken };
+  });
 }

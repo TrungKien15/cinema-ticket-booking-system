@@ -17,7 +17,7 @@ const { state, mockDb } = vi.hoisted(() => {
     pricingRules: [],
     bookings: [],
     bookingSeats: [],
-    processedEvents: new Set(),
+    processedEvents: new Map(),
     simulateDuplicateSeatError: false,
   };
 
@@ -59,6 +59,9 @@ const { state, mockDb } = vi.hoisted(() => {
       forUpdate() {
         return builder;
       },
+      orderBy() {
+        return builder;
+      },
       select() {
         return builder;
       },
@@ -68,13 +71,14 @@ const { state, mockDb } = vi.hoisted(() => {
           const found = store.bookings.find(match);
           return found ? { ...found } : undefined;
         }
+        if (table === 'processed_webhook_events') return [...store.processedEvents.values()].find(match);
         return undefined;
       },
       insert(payload) {
         if (table === 'processed_webhook_events') {
           const id = payload.event_id;
           const already = store.processedEvents.has(id);
-          if (!already) store.processedEvents.add(id);
+          if (!already) store.processedEvents.set(id, { ...payload });
           return {
             onConflict: () => ({
               ignore: () => ({
@@ -109,6 +113,12 @@ const { state, mockDb } = vi.hoisted(() => {
         return Promise.resolve([]);
       },
       async update(fields) {
+        if (table === 'processed_webhook_events') {
+          const event = [...store.processedEvents.values()].find(match);
+          if (!event) return 0;
+          Object.assign(event, fields);
+          return 1;
+        }
         if (table === 'bookings') {
           let count = 0;
           for (const b of store.bookings) {
@@ -191,7 +201,7 @@ describe('Seat Hold & Release API (K2.3)', () => {
     ];
     state.bookings = [];
     state.bookingSeats = [];
-    state.processedEvents = new Set();
+    state.processedEvents = new Map();
     state.simulateDuplicateSeatError = false;
   });
 
@@ -252,7 +262,7 @@ describe('Payment Webhook Security, Idempotency & Server-to-Server Auth (K2.4)',
     state.bookingSeats = [
       { id: 'bs-1', booking_id: BOOKING_ID, seat_id: SEAT_1, status: 'held' },
     ];
-    state.processedEvents = new Set();
+    state.processedEvents = new Map();
   });
 
   function sendSignedWebhook(payload, { timestampOffsetSec = 0, signatureOverride = null, eventIdHeader = null } = {}) {
@@ -290,6 +300,44 @@ describe('Payment Webhook Security, Idempotency & Server-to-Server Auth (K2.4)',
     const retry = await sendSignedWebhook(payload);
     expect(retry.status).toBe(200);
     expect(retry.body.data).toEqual({ received: true, duplicate: true });
+  });
+
+  it.each(['expired', 'pending'])('records late payment for a %s booking whose seats were released', async (status) => {
+    state.bookings[0].status = status;
+    state.bookingSeats[0].status = 'released';
+    state.bookingSeats.push({ id: 'bs-next', booking_id: 'replacement-booking', seat_id: SEAT_1, status: 'held' });
+    const payload = {
+      eventId: EVENT_ID,
+      eventType: 'payment.succeeded',
+      bookingId: BOOKING_ID,
+      transactionCode: TX_CODE,
+      amountVnd: 190000,
+      method: 'card',
+      occurredAt: new Date().toISOString(),
+    };
+    const notify = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true });
+
+    try {
+      const response = await sendSignedWebhook(payload);
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual({ received: true, duplicate: false, reconciliationRequired: true });
+      expect(state.bookings[0].status).toBe(status);
+      expect(state.bookingSeats.map((seat) => seat.status)).toEqual(['released', 'held']);
+      expect(state.processedEvents.get(EVENT_ID)).toMatchObject({
+        booking_id: BOOKING_ID,
+        transaction_code: TX_CODE,
+        reconciliation_reason: 'SEAT_HOLD_UNAVAILABLE',
+        reconciliation_amount_vnd: 190000,
+      });
+
+      const retry = await sendSignedWebhook(payload);
+      expect(retry.status).toBe(200);
+      expect(retry.body.data).toEqual({ received: true, duplicate: true, reconciliationRequired: true });
+      expect(state.processedEvents.size).toBe(1);
+      expect(notify).not.toHaveBeenCalled();
+    } finally {
+      notify.mockRestore();
+    }
   });
 
   it('rejects invalid HMAC signature (401) and expired timestamp > 5 minutes (401)', async () => {

@@ -37,13 +37,15 @@ export async function processPaymentWebhookEvent(event) {
       .returning('event_id');
 
     if (!insertedEvent) {
-      return { received: true, duplicate: true, bookingCode: null, customerEmail: null };
+      const existing = await trx('processed_webhook_events').where({ event_id: event.eventId })
+        .first('reconciliation_reason');
+      return { received: true, duplicate: true, reconciliationRequired: Boolean(existing?.reconciliation_reason) };
     }
 
     const booking = await trx('bookings')
       .where({ id: event.bookingId })
       .forUpdate()
-      .first('id', 'booking_code', 'customer_email', 'total_amount_vnd', 'status');
+      .first('id', 'booking_code', 'customer_email', 'total_amount_vnd', 'status', 'payment_intent_id');
 
     if (!booking) {
       throw new AppError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy đơn đặt vé cho sự kiện thanh toán');
@@ -55,20 +57,27 @@ export async function processPaymentWebhookEvent(event) {
         throw new AppError(409, 'PAYMENT_AMOUNT_MISMATCH', 'Số tiền thanh toán không khớp với đơn đặt vé');
       }
 
-      if (booking.status === 'pending' || booking.status === 'expired') {
-        await trx('bookings')
-          .where({ id: booking.id })
-          .update({
-            status: 'confirmed',
-            payment_intent_id: event.transactionCode,
-            paid_at: new Date(event.occurredAt),
-            updated_at: now,
-          });
-
-        await trx('booking_seats')
-          .where({ booking_id: booking.id, status: 'held' })
-          .update({ status: 'booked' });
+      if (['confirmed', 'checked_in'].includes(booking.status) && booking.payment_intent_id === event.transactionCode) {
+        return { received: true, duplicate: false };
       }
+
+      const bookedSeats = booking.status === 'pending'
+        ? await trx('booking_seats').where({ booking_id: booking.id, status: 'held' }).update({ status: 'booked' })
+        : 0;
+      if (bookedSeats === 0) {
+        await trx('processed_webhook_events').where({ event_id: event.eventId }).update({
+          reconciliation_reason: 'SEAT_HOLD_UNAVAILABLE',
+          reconciliation_amount_vnd: event.amountVnd,
+        });
+        return { received: true, duplicate: false, reconciliationRequired: true };
+      }
+
+      await trx('bookings').where({ id: booking.id }).update({
+        status: 'confirmed',
+        payment_intent_id: event.transactionCode,
+        paid_at: new Date(event.occurredAt),
+        updated_at: now,
+      });
 
       return {
         received: true,
@@ -102,9 +111,13 @@ export async function processPaymentWebhookEvent(event) {
   if (result.shouldNotify) {
     await notifyTicketIssued(event.bookingId, result.bookingCode, result.customerEmail);
   }
+  if (result.reconciliationRequired && !result.duplicate) {
+    logger.warn({ eventId: event.eventId, bookingId: event.bookingId }, 'Payment webhook requires reconciliation');
+  }
 
   return {
     received: result.received,
     duplicate: result.duplicate,
+    ...(result.reconciliationRequired && { reconciliationRequired: true }),
   };
 }
