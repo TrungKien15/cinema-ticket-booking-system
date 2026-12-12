@@ -11,6 +11,7 @@ import { createAuthRouter } from './auth/auth.routes.js';
 import { createBookingLookupRouter } from './bookings/booking-lookup.routes.js';
 import { createSeatHoldRouter } from './bookings/seat-hold.routes.js';
 import { createCinemasRouter, createRoomsRouter } from './catalog/cinemas.routes.js';
+import { createCombosRouter } from './catalog/combos.routes.js';
 import { createGenresRouter, createMoviesRouter } from './catalog/movies.routes.js';
 import { createShareRouter } from './catalog/share.routes.js';
 import { createShowtimesRouter } from './catalog/showtimes.routes.js';
@@ -98,6 +99,7 @@ export function createApp({ enableRateLimit = true } = {}) {
   app.use(`${API_BASE_PATH}/bookings`, createBookingLookupRouter({ enableRateLimit }));
   app.use(`${API_BASE_PATH}/webhooks`, createWebhooksRouter());
   app.use(`${API_BASE_PATH}/cinemas`, createCinemasRouter());
+  app.use(`${API_BASE_PATH}/combos`, createCombosRouter());
   app.use(`${API_BASE_PATH}/rooms`, createRoomsRouter());
   app.use(`${API_BASE_PATH}/genres`, createGenresRouter());
   app.use(`${API_BASE_PATH}/movies`, createMoviesRouter());

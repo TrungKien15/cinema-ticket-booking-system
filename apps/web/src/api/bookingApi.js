@@ -22,11 +22,11 @@ export async function holdSeats({ showtimeId, seatIds, holdToken = null }) {
   try {
     const res = await apiRequest('/bookings/hold', {
       method: 'POST',
-      body: {
+      body: JSON.stringify({
         showtimeId,
         seatIds,
         ...(holdToken ? { holdToken } : {}),
-      },
+      }),
     });
     const data = res?.data ?? res;
     return {
@@ -58,7 +58,7 @@ export async function releaseSeats({ showtimeId, holdToken }) {
   try {
     const res = await apiRequest('/bookings/release', {
       method: 'POST',
-      body: { showtimeId, holdToken },
+      body: JSON.stringify({ showtimeId, holdToken }),
     });
     return res?.data ?? res ?? { released: true };
   } catch (err) {
