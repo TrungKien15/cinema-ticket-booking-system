@@ -71,6 +71,57 @@ describe('buildTicketEmail', () => {
     expect(html).not.toContain('<b>Bắp</b>');
   });
 
+  it('renders a customer name containing HTML delimiters as text', async () => {
+    const { html, text } = await buildTicketEmail({
+      ...ticket,
+      customerName: `Lan & "Mai" <b>'An'</b>`,
+    });
+
+    expect(html).toContain('Lan &amp; &quot;Mai&quot; &lt;b&gt;&#39;An&#39;&lt;/b&gt;');
+    expect(html).not.toContain("<b>'An'</b>");
+    expect(text).toContain(`Khách hàng: Lan & "Mai" <b>'An'</b>`);
+  });
+
+  it('renders an apostrophe in the email as escaped text', async () => {
+    const { html, text } = await buildTicketEmail({
+      ...ticket,
+      customerEmail: "mai.o'neil@example.test",
+    });
+
+    expect(html).toContain('mai.o&#39;neil@example.test');
+    expect(html).not.toContain("mai.o'neil@example.test");
+    expect(text).toContain("Email: mai.o'neil@example.test");
+  });
+
+  it('rejects a display-name address in the customer email field', async () => {
+    await expect(buildTicketEmail({
+      ...ticket,
+      customerEmail: 'Mai <mai@example.test>',
+    })).rejects.toThrow();
+  });
+
+  it('preserves note line breaks and treats note markup as literal text', async () => {
+    const notes = 'Bắp & nước\r\n<i>Ít đá</i>\nVui lòng giữ nguyên &lt;';
+    const { html, text } = await buildTicketEmail({ ...ticket, notes });
+
+    expect(html).toContain('Bắp &amp; nước<br>&lt;i&gt;Ít đá&lt;/i&gt;<br>Vui lòng giữ nguyên &amp;lt;');
+    expect(html).not.toContain('<i>Ít đá</i>');
+    expect(text).toContain(`Ghi chú: ${notes}`);
+  });
+
+  it.each([
+    {},
+    { customerName: null, customerEmail: null, notes: null },
+    { customerName: ' ', customerEmail: ' ', notes: '\n' },
+  ])('omits unused customer rows for %o', async (customerFields) => {
+    const { html, text } = await buildTicketEmail({ ...ticket, ...customerFields });
+
+    for (const label of ['Khách hàng', 'Email', 'Ghi chú']) {
+      expect(html).not.toContain(`>${label}</td>`);
+      expect(text).not.toContain(`${label}: `);
+    }
+  });
+
   it.each([
     ['a showtime without an offset', { showtimeStartsAt: '2026-12-09T18:30:00' }],
     ['no seats', { seatCodes: [] }],
