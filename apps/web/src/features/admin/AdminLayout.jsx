@@ -40,6 +40,9 @@ export function AdminLayout() {
   const links = [
     { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
     { to: '/admin/cinemas', label: manager ? 'Rạp của tôi' : 'Cụm rạp', icon: Building2 },
+    { to: '/admin/catalog/movies', label: 'Phim', icon: Film },
+    { to: '/admin/catalog/rooms', label: 'Phòng chiếu', icon: Building2 },
+    { to: '/admin/catalog/pricing', label: 'Bảng giá vé', icon: LayoutDashboard },
   ];
 
   return (
@@ -48,7 +51,7 @@ export function AdminLayout() {
         <Link to="/admin" className="flex items-center gap-2 text-lg font-bold text-indigo-700">
           <Film className="size-6" aria-hidden="true" /> Cinema Booking
         </Link>
-        <nav aria-label="Quản trị" className="mt-5 flex gap-2 lg:flex-col">
+        <nav aria-label="Quản trị" className="mt-5 flex flex-wrap gap-2 lg:flex-col">
           {links.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cn(
               'flex items-center gap-2 rounded-lg px-3 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-indigo-600',
