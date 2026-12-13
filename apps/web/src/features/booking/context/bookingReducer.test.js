@@ -60,8 +60,12 @@ describe('bookingReducer (Ng2.2)', () => {
       customerInfo: null,
       holdToken: null,
       holdExpiresAt: null,
+      clockOffsetMs: 0,
       bookingId: null,
       bookingCode: null,
+      transactionCode: null,
+      paymentAttemptId: null,
+      paymentExpiresAt: null,
       lastSyncRemovedCodes: [],
       expiredOnRestore: false,
     });
@@ -224,5 +228,55 @@ describe('bookingReducer (Ng2.2)', () => {
     expect(window.sessionStorage.getItem(getBookingStorageKey('showtime-1'))).toBeNull();
 
     clearPersistedBookingState('showtime-1');
+  });
+
+  it('enforces MAX_SEATS_PER_BOOKING (8) cap on SELECT_SEAT and TOGGLE_SEAT', () => {
+    let state = createInitialBookingState('showtime-1');
+    for (let i = 1; i <= 10; i += 1) {
+      state = bookingReducer(state, {
+        type: BOOKING_ACTIONS.TOGGLE_SEAT,
+        payload: {
+          ...SEAT_A1,
+          id: `seat-${i}`,
+          seatNumber: i,
+          seatCode: `A${i}`,
+        },
+      });
+    }
+
+    expect(state.selectedSeats).toHaveLength(8);
+    expect(state.selectedSeats.map((s) => s.seatCode)).toEqual([
+      'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
+    ]);
+  });
+
+  it('clears stale payment intent fields when modifying seats or combos and locks PREV_STEP at Step 4 with transactionCode', () => {
+    let state = createInitialBookingState('showtime-1');
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.SELECT_SEAT, payload: SEAT_A1 });
+    state = bookingReducer(state, {
+      type: BOOKING_ACTIONS.SET_PAYMENT_INTENT,
+      payload: {
+        transactionCode: 'pay-tx-1',
+        paymentAttemptId: 'attempt-uuid-1',
+        paymentExpiresAt: '2026-12-10T10:15:00.000Z',
+      },
+    });
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.GO_TO_STEP, payload: 4 });
+
+    // Locked at Step 4 while payment intent is active
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.PREV_STEP });
+    expect(state.currentStep).toBe(4);
+
+    // Modifying combos clears stale payment intent
+    state = bookingReducer(state, {
+      type: BOOKING_ACTIONS.SET_COMBO_QTY,
+      payload: { id: 'combo-solo', name: 'Combo Solo', unitPriceVnd: 85000, quantity: 1 },
+    });
+    expect(state.transactionCode).toBeNull();
+    expect(state.paymentAttemptId).toBeNull();
+
+    // Now PREV_STEP works again because transactionCode was cleared
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.PREV_STEP });
+    expect(state.currentStep).toBe(3);
   });
 });

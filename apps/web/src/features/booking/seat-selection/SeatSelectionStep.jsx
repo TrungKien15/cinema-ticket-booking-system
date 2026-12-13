@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, X } from 'lucide-react';
-import { useHoldSeats } from '@/api/bookingApi';
+import { MAX_SEATS_PER_BOOKING } from '@cinema/shared';
+import { isHoldExpiredError, useHoldSeats } from '@/api/bookingApi';
 import { useShowtimeSeats } from '@/api/showtimeApi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { BOOKING_ACTIONS } from '../context/bookingActions';
@@ -12,10 +13,11 @@ import { validateSeatSelection } from './seatUtils';
 
 const SEAT_POLL_INTERVAL_MS = 10_000;
 
-export function SeatSelectionStep({ showtime, showtimeLoading }) {
+export function SeatSelectionStep({ showtime, showtimeLoading, onHoldExpired }) {
   const queryClient = useQueryClient();
   const { state, dispatch, selectedSeatIds, seatTotal } = useBooking();
   const [holdError, setHoldError] = useState(null);
+  const [maxSeatsNotice, setMaxSeatsNotice] = useState(false);
 
   const isSeatStep = state.currentStep === 1;
   const { data: seatsData, isLoading: seatsLoading } = useShowtimeSeats(state.showtimeId, {
@@ -47,6 +49,14 @@ export function SeatSelectionStep({ showtime, showtimeLoading }) {
     if (state.lastSyncRemovedCodes.length > 0) {
       dispatch({ type: BOOKING_ACTIONS.CLEAR_SYNC_NOTICE });
     }
+
+    const isAdding = !selectedSeatIds.includes(seat.id);
+    if (isAdding && selectedSeatIds.length >= MAX_SEATS_PER_BOOKING) {
+      setMaxSeatsNotice(true);
+      return;
+    }
+
+    setMaxSeatsNotice(false);
     dispatch({ type: BOOKING_ACTIONS.TOGGLE_SEAT, payload: seat });
   };
 
@@ -72,10 +82,18 @@ export function SeatSelectionStep({ showtime, showtimeLoading }) {
         payload: {
           holdToken: result.holdToken,
           holdExpiresAt: result.expiresAt,
+          ...(result.bookingId ? { bookingId: result.bookingId } : {}),
+          ...(result.bookingCode ? { bookingCode: result.bookingCode } : {}),
+          ...(result.clockOffsetMs ? { clockOffsetMs: result.clockOffsetMs } : {}),
         },
       });
       dispatch({ type: BOOKING_ACTIONS.NEXT_STEP });
     } catch (err) {
+      if (isHoldExpiredError(err)) {
+        onHoldExpired?.();
+        return;
+      }
+
       setHoldError(
         err?.message ||
           'Một hoặc nhiều ghế bạn chọn vừa có người đặt. Vui lòng kiểm tra lại sơ đồ ghế.'
@@ -102,6 +120,27 @@ export function SeatSelectionStep({ showtime, showtimeLoading }) {
             type="button"
             onClick={handleDismissSyncNotice}
             aria-label="Đóng thông báo cập nhật ghế"
+            className="rounded-md p-1 text-amber-900/70 hover:bg-amber-200/60 hover:text-amber-950"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </Alert>
+      )}
+
+      {maxSeatsNotice && (
+        <Alert variant="warning" role="status">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="flex-1">
+            <AlertTitle>Giới hạn số ghế</AlertTitle>
+            <AlertDescription>
+              Mỗi lần đặt chỉ chọn tối đa {MAX_SEATS_PER_BOOKING} ghế. Vui lòng bỏ bớt ghế nếu muốn
+              chọn vị trí khác.
+            </AlertDescription>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMaxSeatsNotice(false)}
+            aria-label="Đóng thông báo giới hạn ghế"
             className="rounded-md p-1 text-amber-900/70 hover:bg-amber-200/60 hover:text-amber-950"
           >
             <X className="h-4 w-4" aria-hidden="true" />
