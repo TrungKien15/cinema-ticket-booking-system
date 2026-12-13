@@ -3,16 +3,68 @@ import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../utils/errors.js';
 
+async function buildTicketNotificationPayload(bookingId, bookingCode, customerEmail) {
+  const basePayload = {
+    bookingId,
+    bookingCode,
+    recipientEmail: customerEmail,
+    customerEmail,
+  };
+
+  try {
+    const bookingRow = await db('bookings as b')
+      .join('showtimes as st', 'st.id', 'b.showtime_id')
+      .join('movies as m', 'm.id', 'st.movie_id')
+      .join('rooms as r', 'r.id', 'st.room_id')
+      .join('cinemas as c', 'c.id', 'b.cinema_id')
+      .where('b.id', bookingId)
+      .first(
+        'b.customer_name as customerName',
+        'st.starts_at as showtimeStartsAt',
+        'm.title as movieTitle',
+        'r.name as roomName',
+        'c.name as cinemaName'
+      );
+
+    if (!bookingRow) return basePayload;
+
+    const [seatRows, comboRows] = await Promise.all([
+      db('booking_seats').where({ booking_id: bookingId, status: 'booked' }).orderBy('seat_code', 'asc').select('seat_code'),
+      db('booking_concessions as bc')
+        .join('concessions as co', 'co.id', 'bc.concession_id')
+        .where('bc.booking_id', bookingId)
+        .select('co.name', 'bc.quantity'),
+    ]);
+
+    return {
+      ...basePayload,
+      cinemaName: bookingRow.cinemaName,
+      movieTitle: bookingRow.movieTitle,
+      showtimeStartsAt:
+        bookingRow.showtimeStartsAt instanceof Date
+          ? bookingRow.showtimeStartsAt.toISOString()
+          : new Date(bookingRow.showtimeStartsAt).toISOString(),
+      roomName: bookingRow.roomName,
+      seatCodes: seatRows.map((s) => s.seat_code),
+      combos: comboRows.map((c) => ({ name: c.name, quantity: c.quantity })),
+      customerName: bookingRow.customerName ?? undefined,
+    };
+  } catch {
+    return basePayload;
+  }
+}
+
 async function notifyTicketIssued(bookingId, bookingCode, customerEmail) {
   if (!customerEmail) return;
   try {
+    const payload = await buildTicketNotificationPayload(bookingId, bookingCode, customerEmail);
     const response = await fetch(`${env.NOTIFICATION_API_URL}/notifications/send-ticket`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Internal-Api-Key': env.INTERNAL_API_KEY,
       },
-      body: JSON.stringify({ bookingId, bookingCode, recipientEmail: customerEmail }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) {
