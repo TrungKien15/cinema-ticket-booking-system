@@ -15,8 +15,10 @@ import {
   adminPricingRowSchema,
   adminCatalogMetaSchema,
   bookingLookupSchema,
+  bookingPaySchema,
   bookingTicketSchema,
   changePasswordSchema,
+  checkoutBookingSchema,
   cinemaCreateSchema,
   cinemaQuerySchema,
   cinemaUpdateSchema,
@@ -407,6 +409,52 @@ registry.registerPath({
   summary: 'Giải phóng ghế đang giữ tạm thời',
   request: { body: { required: true, content: json(releaseSeatsSchema) } },
   responses: { 200: ok('Đã giải phóng ghế', z.any()) },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings',
+  tags: ['Bookings'],
+  summary: 'Xác nhận thông tin đặt vé, lưu combo bắp nước và tạo phiên thanh toán (K3.1)',
+  request: { body: { required: true, content: json(checkoutBookingSchema) } },
+  responses: {
+    200: ok('Đã cập nhật đơn đặt vé và khởi tạo Payment Intent', z.any()),
+    400: err('Combo không hợp lệ hoặc đã ngừng bán'),
+    404: err('Không tìm thấy phiên giữ ghế'),
+    409: err('Phiên giữ ghế hết hạn hoặc xung đột phiên thanh toán'),
+    422: err('Dữ liệu đặt vé không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/bookings/{bookingId}',
+  tags: ['Bookings'],
+  summary: 'Xem trạng thái và chi tiết đơn đặt vé (chống IDOR bằng holdToken hoặc tài khoản sở hữu)',
+  request: {
+    params: z.object({ bookingId: z.uuid() }),
+    query: z.object({ holdToken: z.string().trim().min(1).max(64).optional() }),
+  },
+  responses: {
+    200: ok('Chi tiết đơn đặt vé', z.any()),
+    404: err('Không tìm thấy đơn đặt vé'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/{bookingId}/pay',
+  tags: ['Bookings'],
+  summary: 'Thực hiện lần thử thanh toán giả lập qua Payment API (gắn JWT Ed25519 phía server)',
+  request: {
+    params: z.object({ bookingId: z.uuid() }),
+    body: { required: true, content: json(bookingPaySchema) },
+  },
+  responses: {
+    200: ok('Kết quả lần thử thanh toán', z.any()),
+    404: err('Không tìm thấy đơn đặt vé'),
+    409: err('Đơn hàng không còn hợp lệ hoặc phiên giữ hết hạn'),
+  },
 });
 
 registry.registerPath({
