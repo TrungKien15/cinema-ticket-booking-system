@@ -88,6 +88,17 @@ npm run lint
 npm audit
 ```
 
+Kiểm thử SMTP của Notification API dùng Mailpit. GitHub Actions tự cấp
+container và cổng kiểm thử. Để chạy tại máy local, dùng cấu hình Compose mặc định:
+
+```bash
+docker compose up -d mailpit
+MAILPIT_TEST_HTTP_PORT=8025 npm run test:coverage --workspace=@cinema/notification-api
+```
+
+Trên PowerShell, đặt `$env:MAILPIT_TEST_HTTP_PORT = '8025'` trước khi chạy lệnh
+`npm`. Dùng `MAILPIT_TEST_SMTP_PORT` nếu cổng SMTP của Mailpit khác `1025`.
+
 ---
 
 ## 📋 Danh sách cổng & Dịch vụ
