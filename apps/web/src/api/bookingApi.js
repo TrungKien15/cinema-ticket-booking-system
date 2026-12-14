@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { USE_MOCK, apiRequest } from './client';
 
 export const DEFAULT_HOLD_DURATION_MS = 10 * 60 * 1000;
+export const DEFAULT_PAYMENT_DURATION_MS = 15 * 60 * 1000;
 
 export function isHoldExpiredError(err) {
   return (
@@ -24,11 +25,20 @@ function buildMockHoldResponse(seatIds = [], existingHoldToken = null) {
 
 function buildMockBookingResponse({ bookingId, bookingCode, holdToken, customerInfo }) {
   const randomTag = Math.random().toString(36).slice(2, 10);
+  const resolvedBookingId = bookingId || `mock-bk-${randomTag}`;
+  const expiresAt = new Date(Date.now() + DEFAULT_PAYMENT_DURATION_MS).toISOString();
   return {
-    bookingId: bookingId || `mock-bk-${randomTag}`,
+    bookingId: resolvedBookingId,
     bookingCode: bookingCode || `CIN${randomTag.slice(0, 6).toUpperCase()}`,
     holdToken,
     status: 'pending',
+    holdExpiresAt: expiresAt,
+    payment: {
+      bookingId: resolvedBookingId,
+      transactionCode: `mock-tx-${randomTag}`,
+      status: 'pending',
+      expiresAt,
+    },
     customerInfo,
   };
 }
@@ -155,6 +165,8 @@ export async function createBooking({
       bookingCode: data.bookingCode ?? data.booking_code ?? bookingCode,
       holdToken: data.holdToken ?? holdToken,
       status: data.status ?? 'pending',
+      holdExpiresAt: data.holdExpiresAt ?? data.payment?.expiresAt ?? null,
+      payment: data.payment ?? null,
       customerInfo,
     };
   } catch (err) {
