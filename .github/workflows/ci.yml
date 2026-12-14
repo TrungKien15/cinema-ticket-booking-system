@@ -70,3 +70,6 @@ jobs:
           PAYMENT_DATABASE_TEST_URL: postgresql://cinema_test@localhost:${{ job.services.payment-postgres.ports[5432] }}/cinema_payment_test
           MAILPIT_TEST_SMTP_PORT: ${{ job.services.notification-mailpit.ports[1025] }}
           MAILPIT_TEST_HTTP_PORT: ${{ job.services.notification-mailpit.ports[8025] }}
+
+      - name: Enforce Core API coverage (>= 60%)
+        run: npm run test:coverage --workspace=@cinema/api
