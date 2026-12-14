@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { showtimeLifecycle } from '@cinema/shared';
 import { AppError } from '../utils/errors.js';
 import { buildPaginationMeta, isUuid } from './seat-layout.js';
 
@@ -119,6 +120,7 @@ export async function listShowtimes({
   const rows = await baseQuery
     .clone()
     .orderBy('showtimes.starts_at', 'asc')
+    .orderBy('showtimes.id', 'asc')
     .limit(pageSize)
     .offset((page - 1) * pageSize)
     .select(
@@ -263,43 +265,45 @@ export async function getShowtimeCinemaId(showtimeId) {
 }
 
 export async function createShowtime(data) {
-  const [movie, room] = await Promise.all([
-    db('movies').where({ id: data.movieId }).first('id', 'duration_minutes'),
-    db('rooms').where({ id: data.roomId }).first('id', 'cinema_id', 'format', 'is_active'),
-  ]);
+  const id = await db.transaction(async (trx) => {
+    const movie = await trx('movies').where({ id: data.movieId }).first('id', 'duration_minutes');
+    // All scheduling writers serialize on the room before checking overlaps.
+    const room = await trx('rooms')
+      .where({ id: data.roomId })
+      .forUpdate()
+      .first('id', 'cinema_id', 'format', 'is_active');
+    if (!movie) {
+      throw new AppError(404, 'MOVIE_NOT_FOUND', 'Không tìm thấy phim yêu cầu');
+    }
+    if (!room || !room.is_active) {
+      throw new AppError(404, 'ROOM_NOT_FOUND', 'Không tìm thấy phòng chiếu khả dụng');
+    }
+    if (room.cinema_id !== data.cinemaId) {
+      throw new AppError(400, 'ROOM_CINEMA_MISMATCH', 'Phòng chiếu không thuộc cụm rạp đã chọn');
+    }
+    if (data.format && data.format !== room.format) {
+      throw new AppError(422, 'ROOM_FORMAT_MISMATCH', 'Định dạng không phù hợp với phòng chiếu.');
+    }
 
-  if (!movie) {
-    throw new AppError(404, 'MOVIE_NOT_FOUND', 'Không tìm thấy phim yêu cầu');
-  }
-  if (!room || !room.is_active) {
-    throw new AppError(404, 'ROOM_NOT_FOUND', 'Không tìm thấy phòng chiếu khả dụng');
-  }
-  if (room.cinema_id !== data.cinemaId) {
-    throw new AppError(400, 'ROOM_CINEMA_MISMATCH', 'Phòng chiếu không thuộc cụm rạp đã chọn');
-  }
+    const startsAt = new Date(data.startsAt);
+    const endsAt = data.endsAt
+      ? new Date(data.endsAt)
+      : new Date(startsAt.getTime() + movie.duration_minutes * 60_000);
+    if (endsAt <= startsAt) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu');
+    }
 
-  const startsAt = new Date(data.startsAt);
-  const endsAt = data.endsAt
-    ? new Date(data.endsAt)
-    : new Date(startsAt.getTime() + movie.duration_minutes * 60_000);
+    const overlapping = await trx('showtimes')
+      .where({ room_id: data.roomId })
+      .whereNot('status', 'cancelled')
+      .where('starts_at', '<', endsAt)
+      .where('ends_at', '>', startsAt)
+      .first('id');
+    if (overlapping) {
+      throw new AppError(409, 'SHOWTIME_OVERLAP', 'Phòng chiếu đã có suất chiếu trùng khung giờ này');
+    }
 
-  if (endsAt <= startsAt) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu');
-  }
-
-  const overlapping = await db('showtimes')
-    .where({ room_id: data.roomId })
-    .whereNot('status', 'cancelled')
-    .where('starts_at', '<', endsAt)
-    .where('ends_at', '>', startsAt)
-    .first('id');
-
-  if (overlapping) {
-    throw new AppError(409, 'SHOWTIME_OVERLAP', 'Phòng chiếu đã có suất chiếu trùng khung giờ này');
-  }
-
-  const [created] = await db('showtimes')
-    .insert({
+    const [created] = await trx('showtimes').insert({
       movie_id: data.movieId,
       cinema_id: data.cinemaId,
       room_id: data.roomId,
@@ -308,38 +312,58 @@ export async function createShowtime(data) {
       ends_at: endsAt,
       base_price_vnd: data.basePriceVnd,
       status: data.status ?? 'on_sale',
-    })
-    .returning('id');
-
-  return getShowtimeById(created.id);
+    }).returning('id');
+    return created.id;
+  });
+  return getShowtimeById(id);
 }
 
 export async function updateShowtime(showtimeId, data) {
   if (!isUuid(showtimeId)) {
     throw new AppError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu yêu cầu');
   }
-
-  const existing = await db('showtimes')
-    .where({ id: showtimeId })
-    .first('id', 'room_id', 'starts_at', 'ends_at');
-
-  if (!existing) {
+  const initial = await db('showtimes').where({ id: showtimeId }).first('room_id');
+  if (!initial) {
     throw new AppError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu yêu cầu');
   }
 
-  const nextStartsAt = data.startsAt ? new Date(data.startsAt) : new Date(existing.starts_at);
-  const nextEndsAt = data.endsAt ? new Date(data.endsAt) : new Date(existing.ends_at);
-  if (nextEndsAt <= nextStartsAt) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu');
-  }
+  await db.transaction(async (trx) => {
+    await trx('rooms').where({ id: initial.room_id }).forUpdate().first('id');
+    const existing = await trx('showtimes').where({ id: showtimeId }).forUpdate().first();
+    if (!existing) {
+      throw new AppError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu yêu cầu');
+    }
+    if (data.status && data.status !== existing.status && !showtimeLifecycle[existing.status]?.includes(data.status)) {
+      throw new AppError(409, 'INVALID_SHOWTIME_TRANSITION', 'Trạng thái suất chiếu đã thay đổi hoặc bước chuyển không hợp lệ. Hãy tải lại danh sách.');
+    }
+    const editingSchedule = data.startsAt !== undefined || data.endsAt !== undefined || data.basePriceVnd !== undefined;
+    if (editingSchedule && existing.status !== 'on_sale') {
+      throw new AppError(409, 'SHOWTIME_STARTED', 'Chỉ được sửa lịch và giá khi suất chiếu đang mở bán.');
+    }
 
-  const updates = {};
-  if (data.startsAt !== undefined) updates.starts_at = nextStartsAt;
-  if (data.endsAt !== undefined) updates.ends_at = nextEndsAt;
-  if (data.basePriceVnd !== undefined) updates.base_price_vnd = data.basePriceVnd;
-  if (data.status !== undefined) updates.status = data.status;
-  updates.updated_at = new Date();
-
-  await db('showtimes').where({ id: showtimeId }).update(updates);
+    const nextStartsAt = data.startsAt ? new Date(data.startsAt) : new Date(existing.starts_at);
+    const nextEndsAt = data.endsAt ? new Date(data.endsAt) : new Date(existing.ends_at);
+    if (nextEndsAt <= nextStartsAt) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu');
+    }
+    if (data.startsAt !== undefined || data.endsAt !== undefined) {
+      const overlapping = await trx('showtimes')
+        .where({ room_id: existing.room_id })
+        .whereNot('id', showtimeId)
+        .whereNot('status', 'cancelled')
+        .where('starts_at', '<', nextEndsAt)
+        .where('ends_at', '>', nextStartsAt)
+        .first('id');
+      if (overlapping) {
+        throw new AppError(409, 'SHOWTIME_OVERLAP', 'Phòng chiếu đã có suất chiếu trùng khung giờ này');
+      }
+    }
+    const updates = { updated_at: new Date() };
+    if (data.startsAt !== undefined) updates.starts_at = nextStartsAt;
+    if (data.endsAt !== undefined) updates.ends_at = nextEndsAt;
+    if (data.basePriceVnd !== undefined) updates.base_price_vnd = data.basePriceVnd;
+    if (data.status !== undefined) updates.status = data.status;
+    await trx('showtimes').where({ id: showtimeId }).update(updates);
+  });
   return getShowtimeById(showtimeId);
 }

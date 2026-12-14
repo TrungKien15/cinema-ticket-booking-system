@@ -1,12 +1,5 @@
 import QRCode from 'qrcode';
-import { z } from 'zod';
-
-const ticketQrSchema = z.object({
-  bookingCode: z.string().trim().min(1).max(20),
-  verificationToken: z.string().min(1).refine((token) => token.trim() === token, {
-    message: 'Ticket verification token must not have surrounding whitespace',
-  }),
-});
+import { ticketQrSchema } from '@cinema/shared';
 
 /**
  * Renders the booking code and its issued verification token as a PNG.

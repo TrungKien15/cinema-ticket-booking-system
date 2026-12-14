@@ -46,6 +46,11 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      notification-mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025/tcp
+          - 8025/tcp
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -63,6 +68,8 @@ jobs:
         run: npm test
         env:
           PAYMENT_DATABASE_TEST_URL: postgresql://cinema_test@localhost:${{ job.services.payment-postgres.ports[5432] }}/cinema_payment_test
+          MAILPIT_TEST_SMTP_PORT: ${{ job.services.notification-mailpit.ports[1025] }}
+          MAILPIT_TEST_HTTP_PORT: ${{ job.services.notification-mailpit.ports[8025] }}
 
       - name: Enforce Core API coverage (>= 60%)
         run: npm run test:coverage --workspace=@cinema/api

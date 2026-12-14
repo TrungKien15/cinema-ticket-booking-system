@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, Film, LayoutDashboard } from 'lucide-react';
+import { Building2, CalendarDays, Film, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -43,6 +43,7 @@ export function AdminLayout() {
     { to: '/admin/catalog/movies', label: 'Phim', icon: Film },
     { to: '/admin/catalog/rooms', label: 'Phòng chiếu', icon: Building2 },
     { to: '/admin/catalog/pricing', label: 'Bảng giá vé', icon: LayoutDashboard },
+    { to: '/admin/showtimes', label: 'Suất chiếu', icon: CalendarDays },
   ];
 
   return (
