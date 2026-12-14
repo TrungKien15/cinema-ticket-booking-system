@@ -9,3 +9,4 @@ export * from './schemas/booking-lookup.js';
 export * from './schemas/ticket-email.js';
 export * from './schemas/admin.js';
 export * from './schemas/admin-catalog.js';
+export * from './schemas/scheduling.js';
