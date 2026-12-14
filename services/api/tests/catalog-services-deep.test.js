@@ -132,6 +132,7 @@ const { state, mockDb } = vi.hoisted(() => {
         return builder;
       },
       orderBy() { return builder; },
+      forUpdate() { return builder; },
       limit() { return builder; },
       offset() { return builder; },
       clone() { return builder; },
@@ -371,6 +372,14 @@ describe('Catalog Services Deep Unit Tests (K2.5)', () => {
 
     const updatedSt = await showtimesService.updateShowtime(createdSt.id, { status: 'started', basePriceVnd: 120000 });
     expect(updatedSt.status).toBe('started');
+    await expect(
+      showtimesService.updateShowtime(createdSt.id, {
+        startsAt: '2026-12-22T19:30:00+07:00',
+        endsAt: '2026-12-22T18:00:00+07:00',
+      })
+    ).rejects.toMatchObject({ status: 409, code: 'SHOWTIME_STARTED' });
+
+    state.showtimes[0].status = 'on_sale';
     await expect(
       showtimesService.updateShowtime(createdSt.id, {
         startsAt: '2026-12-22T19:30:00+07:00',
