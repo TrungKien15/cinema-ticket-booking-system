@@ -49,6 +49,20 @@ export const router = createBrowserRouter([
         loader: movieDetailLoader,
       },
       {
+        path: 'booking/payment-return',
+        lazy: async () => ({
+          Component: (await import('@/features/booking/payment/PaymentReturnPage'))
+            .PaymentReturnPage,
+        }),
+      },
+      {
+        path: 'booking/confirmation/:bookingCode',
+        lazy: async () => ({
+          Component: (await import('@/features/booking/confirmation/ConfirmationPage'))
+            .ConfirmationPage,
+        }),
+      },
+      {
         path: 'booking/:showtimeId',
         element: <BookingRoute />,
         loader: bookingLoader,

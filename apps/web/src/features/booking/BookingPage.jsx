@@ -6,7 +6,6 @@ import { releaseSeats } from '@/api/bookingApi';
 import { useShowtime } from '@/api/showtimeApi';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -16,13 +15,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useCountdown } from '@/hooks/useCountdown';
-import { cn, formatCurrencyVND, formatDateVN, formatTimeVN } from '@/lib/utils';
+import { cn, formatDateVN, formatTimeVN } from '@/lib/utils';
 import { BookingNavigationGuard } from './BookingNavigationGuard';
 import { BookingProvider } from './context/BookingProvider';
-import { BOOKING_ACTIONS } from './context/bookingActions';
 import { useBooking } from './context/bookingContext';
 import { CheckoutStep } from './checkout/CheckoutStep';
 import { ComboSelectionStep } from './combo-selection/ComboSelectionStep';
+import { PaymentStep } from './payment/PaymentStep';
 import { SeatSelectionStep } from './seat-selection/SeatSelectionStep';
 
 const BOOKING_STEPS = [
@@ -36,10 +35,6 @@ function BookingFlowContent() {
   const queryClient = useQueryClient();
   const {
     state,
-    dispatch,
-    seatTotal,
-    comboTotal,
-    grandTotal,
     expiredOnLoad,
     dismissExpiredOnLoad,
     clearBookingSession,
@@ -58,7 +53,12 @@ function BookingFlowContent() {
     }
   }, [clearBookingSession, queryClient, state.showtimeId]);
 
-  const countdown = useCountdown(state.holdExpiresAt, {
+  const activeExpiresAt =
+    state.currentStep === 4 && state.paymentExpiresAt
+      ? state.paymentExpiresAt
+      : state.holdExpiresAt;
+
+  const countdown = useCountdown(activeExpiresAt, {
     onExpire: handleHoldExpire,
     clockOffsetMs: state.clockOffsetMs,
   });
@@ -197,65 +197,11 @@ function BookingFlowContent() {
       {state.currentStep === 3 && <CheckoutStep onHoldExpired={handleHoldExpire} />}
 
       {state.currentStep >= 4 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Bước 4: Thanh toán giả lập</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm text-slate-700">
-            {state.bookingCode && (
-              <p>
-                Mã đơn tạm: <strong className="text-slate-900">{state.bookingCode}</strong>
-              </p>
-            )}
-            {state.customerInfo && (
-              <p>
-                Khách hàng:{' '}
-                <strong className="text-slate-900">
-                  {state.customerInfo.fullName} • {state.customerInfo.email} •{' '}
-                  {state.customerInfo.phoneNumber}
-                </strong>
-              </p>
-            )}
-            <p>
-              Ghế đang giữ:{' '}
-              <strong className="text-slate-900">
-                {state.selectedSeats.map((s) => s.seatCode).join(', ')}
-              </strong>
-            </p>
-            {state.selectedCombos.length > 0 && (
-              <p>
-                Bắp nước:{' '}
-                <strong className="text-slate-900">
-                  {state.selectedCombos.map((c) => `${c.name} × ${c.quantity}`).join(', ')}
-                </strong>
-              </p>
-            )}
-            <p>
-              Tiền ghế: <strong className="text-slate-900">{formatCurrencyVND(seatTotal)}</strong> •{' '}
-              Bắp nước: <strong className="text-slate-900">{formatCurrencyVND(comboTotal)}</strong>
-            </p>
-            <p>
-              Tổng cộng: <strong className="text-indigo-700">{formatCurrencyVND(grandTotal)}</strong>
-            </p>
-            <p className="text-slate-500">
-              Giao diện cổng thanh toán giả lập và màn hình vé điện tử QR sẽ được hoàn thiện ở Ng3.2
-              – Ng3.3.
-            </p>
-          </CardContent>
-          <CardFooter className="flex flex-wrap gap-2">
-            {!state.transactionCode && (
-              <Button
-                variant="outline"
-                onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
-              >
-                Quay lại thông tin
-              </Button>
-            )}
-            <Button variant="destructive" onClick={handleConfirmLeave}>
-              Hủy phiên &amp; chọn lại
-            </Button>
-          </CardFooter>
-        </Card>
+        <PaymentStep
+          showtime={showtime}
+          onHoldExpired={handleHoldExpire}
+          onCancelSession={handleConfirmLeave}
+        />
       )}
     </div>
   );
