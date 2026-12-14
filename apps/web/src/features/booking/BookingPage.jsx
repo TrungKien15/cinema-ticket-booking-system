@@ -21,6 +21,7 @@ import { BookingNavigationGuard } from './BookingNavigationGuard';
 import { BookingProvider } from './context/BookingProvider';
 import { BOOKING_ACTIONS } from './context/bookingActions';
 import { useBooking } from './context/bookingContext';
+import { CheckoutStep } from './checkout/CheckoutStep';
 import { ComboSelectionStep } from './combo-selection/ComboSelectionStep';
 import { SeatSelectionStep } from './seat-selection/SeatSelectionStep';
 
@@ -59,6 +60,7 @@ function BookingFlowContent() {
 
   const countdown = useCountdown(state.holdExpiresAt, {
     onExpire: handleHoldExpire,
+    clockOffsetMs: state.clockOffsetMs,
   });
 
   const isExpiredDialogOpen = holdExpiredNow || expiredOnLoad;
@@ -183,17 +185,37 @@ function BookingFlowContent() {
       </nav>
 
       {state.currentStep === 1 && (
-        <SeatSelectionStep showtime={showtime} showtimeLoading={showtimeLoading} />
+        <SeatSelectionStep
+          showtime={showtime}
+          showtimeLoading={showtimeLoading}
+          onHoldExpired={handleHoldExpire}
+        />
       )}
 
       {state.currentStep === 2 && <ComboSelectionStep />}
 
-      {state.currentStep >= 3 && (
+      {state.currentStep === 3 && <CheckoutStep onHoldExpired={handleHoldExpire} />}
+
+      {state.currentStep >= 4 && (
         <Card>
           <CardHeader>
-            <CardTitle>Bước {state.currentStep}: Nhập thông tin khách hàng</CardTitle>
+            <CardTitle>Bước 4: Thanh toán giả lập</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-slate-700">
+            {state.bookingCode && (
+              <p>
+                Mã đơn tạm: <strong className="text-slate-900">{state.bookingCode}</strong>
+              </p>
+            )}
+            {state.customerInfo && (
+              <p>
+                Khách hàng:{' '}
+                <strong className="text-slate-900">
+                  {state.customerInfo.fullName} • {state.customerInfo.email} •{' '}
+                  {state.customerInfo.phoneNumber}
+                </strong>
+              </p>
+            )}
             <p>
               Ghế đang giữ:{' '}
               <strong className="text-slate-900">
@@ -216,16 +238,21 @@ function BookingFlowContent() {
               Tổng cộng: <strong className="text-indigo-700">{formatCurrencyVND(grandTotal)}</strong>
             </p>
             <p className="text-slate-500">
-              Biểu mẫu nhập thông tin khách hàng và màn hình thanh toán giả lập sẽ được hoàn thiện ở
-              Tuần 3.
+              Giao diện cổng thanh toán giả lập và màn hình vé điện tử QR sẽ được hoàn thiện ở Ng3.2
+              – Ng3.3.
             </p>
           </CardContent>
-          <CardFooter>
-            <Button
-              variant="outline"
-              onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
-            >
-              Quay lại chọn bắp nước
+          <CardFooter className="flex flex-wrap gap-2">
+            {!state.transactionCode && (
+              <Button
+                variant="outline"
+                onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
+              >
+                Quay lại thông tin
+              </Button>
+            )}
+            <Button variant="destructive" onClick={handleConfirmLeave}>
+              Hủy phiên &amp; chọn lại
             </Button>
           </CardFooter>
         </Card>

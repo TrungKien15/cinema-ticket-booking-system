@@ -1,63 +1,20 @@
+import { createHmac } from 'node:crypto';
+import { sendTicketSchema } from '@cinema/shared';
+import { findBookingTicketForDelivery } from '../bookings/booking-lookup.service.js';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { AppError } from '../utils/errors.js';
 
-async function buildTicketNotificationPayload(bookingId, bookingCode, customerEmail) {
-  const basePayload = {
-    bookingId,
-    bookingCode,
-    recipientEmail: customerEmail,
-    customerEmail,
-  };
-
+async function notifyTicketIssued(bookingId) {
   try {
-    const bookingRow = await db('bookings as b')
-      .join('showtimes as st', 'st.id', 'b.showtime_id')
-      .join('movies as m', 'm.id', 'st.movie_id')
-      .join('rooms as r', 'r.id', 'st.room_id')
-      .join('cinemas as c', 'c.id', 'b.cinema_id')
-      .where('b.id', bookingId)
-      .first(
-        'b.customer_name as customerName',
-        'st.starts_at as showtimeStartsAt',
-        'm.title as movieTitle',
-        'r.name as roomName',
-        'c.name as cinemaName'
-      );
+    const ticket = await findBookingTicketForDelivery(bookingId);
+    if (!ticket?.recipientEmail) return;
 
-    if (!bookingRow) return basePayload;
-
-    const [seatRows, comboRows] = await Promise.all([
-      db('booking_seats').where({ booking_id: bookingId, status: 'booked' }).orderBy('seat_code', 'asc').select('seat_code'),
-      db('booking_concessions as bc')
-        .join('concessions as co', 'co.id', 'bc.concession_id')
-        .where('bc.booking_id', bookingId)
-        .select('co.name', 'bc.quantity'),
-    ]);
-
-    return {
-      ...basePayload,
-      cinemaName: bookingRow.cinemaName,
-      movieTitle: bookingRow.movieTitle,
-      showtimeStartsAt:
-        bookingRow.showtimeStartsAt instanceof Date
-          ? bookingRow.showtimeStartsAt.toISOString()
-          : new Date(bookingRow.showtimeStartsAt).toISOString(),
-      roomName: bookingRow.roomName,
-      seatCodes: seatRows.map((s) => s.seat_code),
-      combos: comboRows.map((c) => ({ name: c.name, quantity: c.quantity })),
-      customerName: bookingRow.customerName ?? undefined,
-    };
-  } catch {
-    return basePayload;
-  }
-}
-
-async function notifyTicketIssued(bookingId, bookingCode, customerEmail) {
-  if (!customerEmail) return;
-  try {
-    const payload = await buildTicketNotificationPayload(bookingId, bookingCode, customerEmail);
+    const verificationToken = createHmac('sha256', env.JWT_ACCESS_SECRET)
+      .update(JSON.stringify(['cinema-ticket-v1', ticket.bookingId, ticket.bookingCode]))
+      .digest('base64url');
+    const payload = sendTicketSchema.parse({ ...ticket, verificationToken });
     const response = await fetch(`${env.NOTIFICATION_API_URL}/notifications/send-ticket`, {
       method: 'POST',
       headers: {
@@ -65,13 +22,14 @@ async function notifyTicketIssued(bookingId, bookingCode, customerEmail) {
         'X-Internal-Api-Key': env.INTERNAL_API_KEY,
       },
       body: JSON.stringify(payload),
+      redirect: 'error',
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) {
       logger.warn({ bookingId, status: response.status }, 'Notification API returned non-OK for ticket email');
     }
-  } catch (err) {
-    logger.info({ bookingId, errCode: err.code }, 'Ticket email queued via fallback logger');
+  } catch {
+    logger.warn({ bookingId }, 'Could not deliver ticket email');
   }
 }
 
@@ -97,7 +55,7 @@ export async function processPaymentWebhookEvent(event) {
     const booking = await trx('bookings')
       .where({ id: event.bookingId })
       .forUpdate()
-      .first('id', 'booking_code', 'customer_email', 'total_amount_vnd', 'status', 'payment_intent_id');
+      .first('id', 'total_amount_vnd', 'status', 'payment_intent_id');
 
     if (!booking) {
       throw new AppError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy đơn đặt vé cho sự kiện thanh toán');
@@ -135,8 +93,6 @@ export async function processPaymentWebhookEvent(event) {
         received: true,
         duplicate: false,
         shouldNotify: true,
-        bookingCode: booking.booking_code,
-        customerEmail: booking.customer_email,
       };
     }
 
@@ -151,17 +107,11 @@ export async function processPaymentWebhookEvent(event) {
         .update({ status: 'released' });
     }
 
-    return {
-      received: true,
-      duplicate: false,
-      shouldNotify: false,
-      bookingCode: booking.booking_code,
-      customerEmail: null,
-    };
+    return { received: true, duplicate: false };
   });
 
   if (result.shouldNotify) {
-    await notifyTicketIssued(event.bookingId, result.bookingCode, result.customerEmail);
+    await notifyTicketIssued(event.bookingId);
   }
   if (result.reconciliationRequired && !result.duplicate) {
     logger.warn({ eventId: event.eventId, bookingId: event.bookingId }, 'Payment webhook requires reconciliation');

@@ -104,11 +104,13 @@ describe('BookingPage Flux & Ng2.2 Flows', () => {
     expect(await screen.findByText(/Bước 2: Chọn combo bắp nước/i)).toBeInTheDocument();
     expect(screen.getByLabelText('Thời gian giữ ghế còn lại')).toBeInTheDocument();
 
-    const stored = JSON.parse(window.sessionStorage.getItem(getBookingStorageKey(SHOWTIME_ID)));
-    expect(stored.holdToken).toBeTruthy();
-    expect(stored.holdExpiresAt).toBeTruthy();
-    expect(stored.currentStep).toBe(2);
-    expect(stored.selectedSeats).toHaveLength(1);
+    await waitFor(() => {
+      const stored = JSON.parse(window.sessionStorage.getItem(getBookingStorageKey(SHOWTIME_ID)));
+      expect(stored?.holdToken).toBeTruthy();
+      expect(stored?.holdExpiresAt).toBeTruthy();
+      expect(stored?.currentStep).toBe(2);
+      expect(stored?.selectedSeats).toHaveLength(1);
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại chọn ghế' }));
     expect(await screen.findByRole('group', { name: 'Sơ đồ ghế phòng chiếu' })).toBeInTheDocument();

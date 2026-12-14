@@ -69,4 +69,36 @@ describe('useCountdown (Ng2.2)', () => {
     });
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
+
+  it('adjusts remaining time using clockOffsetMs to prevent client clock skew', () => {
+    const onExpire = vi.fn();
+    const expiresAt = new Date(Date.now() + 120_000).toISOString();
+
+    // Server clock is 30 seconds ahead of client Date.now()
+    const { result } = renderHook(() =>
+      useCountdown(expiresAt, { onExpire, clockOffsetMs: 30_000 })
+    );
+
+    expect(result.current.formatted).toBe('01:30');
+    expect(result.current.isExpired).toBe(false);
+  });
+
+  it('updates immediately and fires onExpire when returning to a throttled tab via visibilitychange', () => {
+    const onExpire = vi.fn();
+    const expiresAt = new Date(Date.now() + 30_000).toISOString();
+
+    const { result } = renderHook(() => useCountdown(expiresAt, { onExpire }));
+    expect(result.current.formatted).toBe('00:30');
+
+    // Simulate OS/tab sleep without interval ticks firing
+    vi.setSystemTime(new Date('2026-12-10T10:01:00.000Z'));
+
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(result.current.formatted).toBe('00:00');
+    expect(result.current.isExpired).toBe(true);
+    expect(onExpire).toHaveBeenCalledTimes(1);
+  });
 });

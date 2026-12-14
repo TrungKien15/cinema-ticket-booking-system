@@ -16,9 +16,10 @@ export function formatCountdownMs(remainingMs) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
-export function useCountdown(expiresAt, { onExpire } = {}) {
+export function useCountdown(expiresAt, { onExpire, clockOffsetMs = 0 } = {}) {
   const targetMs = useMemo(() => parseExpiresAt(expiresAt), [expiresAt]);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const offset = Number.isFinite(Number(clockOffsetMs)) ? Number(clockOffsetMs) : 0;
+  const [nowMs, setNowMs] = useState(() => Date.now() + offset);
   const onExpireRef = useRef(onExpire);
   const firedForTargetRef = useRef(null);
 
@@ -31,30 +32,45 @@ export function useCountdown(expiresAt, { onExpire } = {}) {
       return undefined;
     }
 
-    const syncTimer = setTimeout(() => {
-      const current = Date.now();
-      setNowMs(current);
-      if (current >= targetMs && firedForTargetRef.current !== targetMs) {
+    const checkAndSync = () => {
+      const adjustedNow = Date.now() + offset;
+      setNowMs(adjustedNow);
+      if (adjustedNow >= targetMs && firedForTargetRef.current !== targetMs) {
         firedForTargetRef.current = targetMs;
         onExpireRef.current?.();
+        return true;
       }
-    }, 0);
+      return false;
+    };
+
+    const syncTimer = setTimeout(checkAndSync, 0);
 
     const interval = setInterval(() => {
-      const current = Date.now();
-      setNowMs(current);
-      if (current >= targetMs && firedForTargetRef.current !== targetMs) {
-        firedForTargetRef.current = targetMs;
-        onExpireRef.current?.();
+      if (checkAndSync()) {
         clearInterval(interval);
       }
     }, 1000);
 
+    const handleVisibilityChange = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        if (checkAndSync()) {
+          clearInterval(interval);
+        }
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     return () => {
       clearTimeout(syncTimer);
       clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
     };
-  }, [targetMs]);
+  }, [offset, targetMs]);
 
   if (!targetMs) {
     return {

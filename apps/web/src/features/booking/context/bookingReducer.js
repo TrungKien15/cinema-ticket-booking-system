@@ -1,3 +1,4 @@
+import { MAX_SEATS_PER_BOOKING } from '@cinema/shared';
 import { isSeatOccupiedOnServer } from '../seat-selection/seatUtils';
 import { BOOKING_ACTIONS } from './bookingActions';
 
@@ -10,12 +11,22 @@ export function createInitialBookingState(showtimeId = null) {
     customerInfo: null,
     holdToken: null,
     holdExpiresAt: null,
+    clockOffsetMs: 0,
     bookingId: null,
     bookingCode: null,
+    transactionCode: null,
+    paymentAttemptId: null,
+    paymentExpiresAt: null,
     lastSyncRemovedCodes: [],
     expiredOnRestore: false,
   };
 }
+
+const STALE_PAYMENT_RESET = {
+  transactionCode: null,
+  paymentAttemptId: null,
+  paymentExpiresAt: null,
+};
 
 function normalizeSelectedSeat(seat) {
   return {
@@ -43,9 +54,13 @@ export function bookingReducer(state, action) {
       if (state.selectedSeats.some((s) => s.id === seat.id)) {
         return state;
       }
+      if (state.selectedSeats.length >= MAX_SEATS_PER_BOOKING) {
+        return state;
+      }
       return {
         ...state,
         selectedSeats: [...state.selectedSeats, normalizeSelectedSeat(seat)],
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -60,6 +75,7 @@ export function bookingReducer(state, action) {
       return {
         ...state,
         selectedSeats: state.selectedSeats.filter((s) => s.id !== seatId),
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -73,14 +89,19 @@ export function bookingReducer(state, action) {
         return {
           ...state,
           selectedSeats: state.selectedSeats.filter((s) => s.id !== seat.id),
+          ...STALE_PAYMENT_RESET,
         };
       }
       if (isSeatOccupiedOnServer(seat)) {
         return state;
       }
+      if (state.selectedSeats.length >= MAX_SEATS_PER_BOOKING) {
+        return state;
+      }
       return {
         ...state,
         selectedSeats: [...state.selectedSeats, normalizeSelectedSeat(seat)],
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -116,6 +137,7 @@ export function bookingReducer(state, action) {
         ...state,
         selectedSeats: nextSelected,
         lastSyncRemovedCodes: removedCodes,
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -140,11 +162,20 @@ export function bookingReducer(state, action) {
     }
 
     case BOOKING_ACTIONS.SET_HOLD_TOKEN: {
-      const { holdToken = null, holdExpiresAt = null } = action.payload || {};
+      const {
+        holdToken = null,
+        holdExpiresAt = null,
+        bookingId = state.bookingId,
+        bookingCode = state.bookingCode,
+        clockOffsetMs = state.clockOffsetMs,
+      } = action.payload || {};
       return {
         ...state,
         holdToken,
         holdExpiresAt,
+        bookingId,
+        bookingCode,
+        clockOffsetMs: Number.isFinite(Number(clockOffsetMs)) ? Number(clockOffsetMs) : 0,
       };
     }
 
@@ -153,8 +184,10 @@ export function bookingReducer(state, action) {
         ...state,
         holdToken: null,
         holdExpiresAt: null,
+        clockOffsetMs: 0,
         bookingId: null,
         bookingCode: null,
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -168,6 +201,7 @@ export function bookingReducer(state, action) {
         return {
           ...state,
           selectedCombos: withoutTarget,
+          ...STALE_PAYMENT_RESET,
         };
       }
 
@@ -182,6 +216,7 @@ export function bookingReducer(state, action) {
             quantity: qty,
           },
         ],
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -192,6 +227,7 @@ export function bookingReducer(state, action) {
       return {
         ...state,
         selectedCombos: [],
+        ...STALE_PAYMENT_RESET,
       };
     }
 
@@ -211,6 +247,20 @@ export function bookingReducer(state, action) {
       };
     }
 
+    case BOOKING_ACTIONS.SET_PAYMENT_INTENT: {
+      const {
+        transactionCode = null,
+        paymentAttemptId = state.paymentAttemptId,
+        paymentExpiresAt = state.paymentExpiresAt,
+      } = action.payload || {};
+      return {
+        ...state,
+        transactionCode,
+        paymentAttemptId,
+        paymentExpiresAt,
+      };
+    }
+
     case BOOKING_ACTIONS.NEXT_STEP: {
       return {
         ...state,
@@ -219,6 +269,10 @@ export function bookingReducer(state, action) {
     }
 
     case BOOKING_ACTIONS.PREV_STEP: {
+      // Lock back navigation once a payment intent has been created at Step 4
+      if (state.currentStep === 4 && Boolean(state.transactionCode)) {
+        return state;
+      }
       return {
         ...state,
         currentStep: clampStep(state.currentStep - 1),
@@ -226,6 +280,9 @@ export function bookingReducer(state, action) {
     }
 
     case BOOKING_ACTIONS.GO_TO_STEP: {
+      if (state.currentStep === 4 && Boolean(state.transactionCode)) {
+        return state;
+      }
       return {
         ...state,
         currentStep: clampStep(action.payload),
@@ -262,9 +319,13 @@ export function loadPersistedBookingState(showtimeId) {
       return { state: fresh, expiredOnLoad: false };
     }
 
+    const offsetMs = Number.isFinite(Number(parsed.clockOffsetMs))
+      ? Number(parsed.clockOffsetMs)
+      : 0;
+
     if (parsed.holdExpiresAt) {
       const expiresMs = Date.parse(parsed.holdExpiresAt);
-      if (!Number.isFinite(expiresMs) || Date.now() >= expiresMs) {
+      if (!Number.isFinite(expiresMs) || Date.now() + offsetMs >= expiresMs) {
         window.sessionStorage.removeItem(getBookingStorageKey(showtimeId));
         return {
           state: { ...fresh, expiredOnRestore: true },
@@ -277,6 +338,7 @@ export function loadPersistedBookingState(showtimeId) {
       state: {
         ...fresh,
         ...parsed,
+        clockOffsetMs: offsetMs,
         selectedSeats: Array.isArray(parsed.selectedSeats) ? parsed.selectedSeats : [],
         selectedCombos: Array.isArray(parsed.selectedCombos) ? parsed.selectedCombos : [],
         currentStep: clampStep(parsed.currentStep),
@@ -318,8 +380,12 @@ export function savePersistedBookingState(showtimeId, state) {
         customerInfo: state.customerInfo,
         holdToken: state.holdToken,
         holdExpiresAt: state.holdExpiresAt,
+        clockOffsetMs: state.clockOffsetMs,
         bookingId: state.bookingId,
         bookingCode: state.bookingCode,
+        transactionCode: state.transactionCode,
+        paymentAttemptId: state.paymentAttemptId,
+        paymentExpiresAt: state.paymentExpiresAt,
       })
     );
   } catch {

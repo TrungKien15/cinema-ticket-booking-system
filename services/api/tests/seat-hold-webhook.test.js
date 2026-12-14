@@ -10,7 +10,7 @@ import {
 } from '../src/middlewares/internal-auth.js';
 import { env } from '../src/config/env.js';
 
-const { state, mockDb } = vi.hoisted(() => {
+const { state, mockDb, findBookingTicketForDelivery } = vi.hoisted(() => {
   const store = {
     showtime: null,
     seats: [],
@@ -161,10 +161,14 @@ const { state, mockDb } = vi.hoisted(() => {
     transaction: async (cb) => cb((table) => makeQuery(table)),
   });
 
-  return { state: store, mockDb: dbFn };
+  return { state: store, mockDb: dbFn, findBookingTicketForDelivery: vi.fn() };
 });
 
 vi.mock('../src/config/db.js', () => ({ db: mockDb }));
+vi.mock('../src/bookings/booking-lookup.service.js', async (importOriginal) => ({
+  ...await importOriginal(),
+  findBookingTicketForDelivery,
+}));
 
 const { createApp } = await import('../src/app.js');
 
@@ -248,6 +252,7 @@ describe('Payment Webhook Security, Idempotency & Server-to-Server Auth (K2.4)',
   let app;
 
   beforeEach(() => {
+    findBookingTicketForDelivery.mockReset();
     app = createApp({ enableRateLimit: false });
     state.bookings = [
       {
@@ -290,16 +295,44 @@ describe('Payment Webhook Security, Idempotency & Server-to-Server Auth (K2.4)',
       occurredAt: new Date().toISOString(),
     };
 
-    const res = await sendSignedWebhook(payload);
-    expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ received: true, duplicate: false });
-    expect(state.bookings[0].status).toBe('confirmed');
-    expect(state.bookingSeats[0].status).toBe('booked');
+    const ticket = {
+      bookingId: BOOKING_ID,
+      bookingCode: 'CIN2026TEST',
+      recipientEmail: 'guest@cinema.vn',
+      customerName: 'Khách thử',
+      cinemaName: 'CinemaHub',
+      movieTitle: 'Mưa Đỏ',
+      roomName: 'Phòng 02',
+      showtimeStartsAt: '2026-12-14T12:30:00Z',
+      seatCodes: ['A1'],
+      combos: [{ name: 'Combo bắp nước', quantity: 2 }],
+    };
+    findBookingTicketForDelivery.mockImplementation(async () => {
+      expect(state.bookings[0].status).toBe('confirmed');
+      expect(state.bookingSeats[0].status).toBe('booked');
+      return ticket;
+    });
+    const notify = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true });
+    try {
+      const res = await sendSignedWebhook(payload);
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({ received: true, duplicate: false });
+      expect(findBookingTicketForDelivery).toHaveBeenCalledWith(BOOKING_ID);
+      expect(notify).toHaveBeenCalledWith(
+        `${env.NOTIFICATION_API_URL}/notifications/send-ticket`,
+        expect.objectContaining({ headers: expect.objectContaining({ 'X-Internal-Api-Key': env.INTERNAL_API_KEY }) }),
+      );
+      expect(JSON.parse(notify.mock.calls[0][1].body)).toEqual({
+        ...ticket, verificationToken: expect.stringMatching(/^[\w-]{43}$/),
+      });
 
-    // Retry same eventId -> 200 duplicate: true
-    const retry = await sendSignedWebhook(payload);
-    expect(retry.status).toBe(200);
-    expect(retry.body.data).toEqual({ received: true, duplicate: true });
+      const retry = await sendSignedWebhook(payload);
+      expect(retry.status).toBe(200);
+      expect(retry.body.data).toEqual({ received: true, duplicate: true });
+      expect(notify).toHaveBeenCalledTimes(1);
+    } finally {
+      notify.mockRestore();
+    }
   });
 
   it.each(['expired', 'pending'])('records late payment for a %s booking whose seats were released', async (status) => {

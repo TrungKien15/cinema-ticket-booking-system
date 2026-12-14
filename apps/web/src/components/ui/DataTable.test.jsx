@@ -53,4 +53,30 @@ describe('DataTable', () => {
     fireEvent.click(within(screen.getAllByRole('row')[1]).getByRole('button', { name: 'Sửa' }));
     expect(edit).toHaveBeenCalledWith('a');
   });
+  it('shows the result summary with current page and total pages', () => {
+    table({ meta: { page: 2, pageSize: 2, total: 5, totalPages: 3 } });
+    expect(screen.getByText('5 kết quả · Trang 2/3')).toBeInTheDocument();
+  });
+  it('enables both buttons on a middle page and moves back', () => {
+    const onPageChange = table({ meta: { page: 2, pageSize: 2, total: 5, totalPages: 3 } });
+    expect(screen.getByRole('button', { name: 'Trang sau' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Trang trước' }));
+    expect(onPageChange).toHaveBeenCalledWith(1);
+  });
+  it('shows page 1/1 when there are no pages', () => {
+    table({ rows: [], meta: { page: 1, pageSize: 10, total: 0, totalPages: 0 } });
+    expect(screen.getByText('0 kết quả · Trang 1/1')).toBeInTheDocument();
+  });
+  it('marks the table busy only while loading', () => {
+    const { unmount } = render(<DataTable caption="Phim" columns={columns} rows={rows}
+      meta={{ page: 1, pageSize: 2, total: 2, totalPages: 1 }} onPageChange={vi.fn()} isLoading />);
+    expect(screen.getByRole('table', { name: 'Phim' })).toHaveAttribute('aria-busy', 'true');
+    unmount();
+    table();
+    expect(screen.getByRole('table', { name: 'Danh sách phim' })).toHaveAttribute('aria-busy', 'false');
+  });
+  it('uses a custom render function for a cell', () => {
+    table({ columns: [{ key: 'name', label: 'Tên phim', render: (row) => <strong>{row.name.toUpperCase()}</strong> }] });
+    expect(screen.getByRole('cell', { name: 'PHIM A' })).toBeInTheDocument();
+  });
 });
