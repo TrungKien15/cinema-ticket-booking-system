@@ -19,15 +19,31 @@ export class ApiError extends Error {
   }
 }
 
+function serializeBody(body) {
+  if (
+    body === undefined ||
+    body === null ||
+    typeof body === 'string' ||
+    body instanceof FormData ||
+    body instanceof URLSearchParams ||
+    body instanceof Blob
+  ) {
+    return body;
+  }
+  return JSON.stringify(body);
+}
+
 export async function apiRequest(endpoint, options = {}) {
-  const { baseUrl = API_BASE_URL, headers = {}, ...rest } = options;
+  const { baseUrl = API_BASE_URL, headers = {}, accessToken = null, body, ...rest } = options;
   const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint}`;
 
   const response = await fetch(url, {
     headers: {
       'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...headers,
     },
+    ...(body !== undefined ? { body: serializeBody(body) } : {}),
     ...rest,
   });
 
@@ -43,4 +59,8 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   return payload;
+}
+
+export function createApiClient(baseUrl) {
+  return (endpoint, options = {}) => apiRequest(endpoint, { baseUrl, ...options });
 }
