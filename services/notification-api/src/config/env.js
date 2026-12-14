@@ -18,6 +18,7 @@ const envSchema = z.object({
     : z.string().min(16),
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().default(1025),
+  SMTP_FROM: z.email().default('notifications@cinema.test'),
   CORS_ORIGIN: z.string().default('http://localhost:3000,http://localhost:5173'),
 });
 
