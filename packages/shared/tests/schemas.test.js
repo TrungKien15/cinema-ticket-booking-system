@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  bookingPaySchema,
   changePasswordSchema,
+  checkoutBookingSchema,
   cinemaCreateSchema,
   movieQuerySchema,
   paginationSchema,
@@ -60,5 +62,30 @@ describe('Shared Schemas', () => {
     expect(() =>
       cinemaCreateSchema.parse({ name: 'Cinema Q5', address: '227 Nguyễn Văn Cừ', city: 'TP.HCM' })
     ).not.toThrow();
+  });
+
+  it('validates checkoutBookingSchema and bookingPaySchema (K3.1)', () => {
+    const validCheckout = checkoutBookingSchema.parse({
+      holdToken: 'hold-abc-123',
+      customerName: 'Trần Trung Kiên',
+      customerEmail: 'kien@cinema.vn',
+      customerPhone: '0901234567',
+      combos: [{ concessionId: '77777777-7777-4777-8777-777777777701', quantity: 2 }],
+    });
+    expect(validCheckout.combos).toHaveLength(1);
+    expect(() =>
+      checkoutBookingSchema.parse({
+        holdToken: 'hold-abc-123',
+        customerName: 'A',
+        customerEmail: 'bad-email',
+        customerPhone: '123',
+      })
+    ).toThrow();
+
+    expect(bookingPaySchema.parse({ method: 'card' })).toEqual({
+      method: 'card',
+      outcome: 'succeeded',
+    });
+    expect(() => bookingPaySchema.parse({ method: 'crypto' })).toThrow();
   });
 });
