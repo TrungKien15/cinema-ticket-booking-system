@@ -62,4 +62,19 @@ Các endpoint `GET /api/v1/admin/movies`, `/admin/rooms`, `/admin/pricing` nhậ
 
 Admin sửa được cả ba danh mục. Manager xem phim và bảng giá dùng chung, thêm/sửa phòng trong rạp được giao. Backend kiểm tra tài khoản hiện tại ở mỗi yêu cầu và trả 404 khi Manager truy cập phòng hoặc rạp ngoài phạm vi. Bảng giá dùng chung theo tổ hợp định dạng, loại ghế và loại ngày, mỗi tổ hợp có một bản ghi.
 
+### Lên lịch suất chiếu (Nh2.3)
+
+Trang `/admin/showtimes` hỗ trợ lọc theo rạp, ngày Việt Nam, trạng thái và phân trang. Admin thao tác mọi rạp, Manager chỉ thao tác rạp được phân công. Chọn **Tạo suất chiếu**, tìm phim, chọn phòng đang hoạt động, nhập giờ Việt Nam và giá vé cơ bản, rồi chọn **Tạo và mở bán**. Giờ kết thúc được tính từ thời lượng phim, định dạng lấy theo phòng. Suất chiếu mới xuất hiện trong lịch đặt vé công khai, liên kết **Xem đặt vé** mở sơ đồ ghế thật.
+
+- `GET /api/v1/admin/showtimes` trả danh sách trong phạm vi quản lý, mặc định `status=all`.
+- `GET /api/v1/admin/showtimes/rooms?cinemaId=...` trả toàn bộ phòng đang hoạt động của rạp được phép quản lý.
+- `POST /api/v1/admin/showtimes` tạo suất chiếu với trạng thái `on_sale`.
+- `PATCH /api/v1/admin/showtimes/:id` chuyển `on_sale → started → completed`. Có thể hủy từ `on_sale` hoặc `started` qua API. Không mở lại suất đã hoàn tất hoặc đã hủy.
+
+Các thao tác ghi lịch khóa phòng trong giao dịch trước khi kiểm tra trùng giờ để hai yêu cầu đồng thời không tạo lịch chồng nhau. API từ chối chỉnh thời gian và giá sau khi ngừng mở bán. Quy tắc vòng đời, trùng lịch và định dạng phòng cũng áp dụng cho các endpoint ghi `/showtimes` hiện có.
+
+Để bàn giao cho luồng đặt vé, đăng nhập `manager.hcm@cinema.vn` sau khi chạy seed, tạo một suất trong tương lai, giữ trạng thái **Đang mở bán** và gửi URL từ **Xem đặt vé** cho người kiểm thử. Sau khi bắt đầu chiếu, suất ngừng xuất hiện trong danh sách mở bán.
+
+Kiểm thử PostgreSQL dùng database riêng đã chạy migration. Tại thư mục gốc, đặt `SCHEDULING_DATABASE_TEST_URL` thành URL database thử nghiệm và chạy `npm test -w @cinema/api -- tests/showtime-scheduling.integration.test.js`. Bộ test tạo và xóa fixture riêng, kiểm tra tạo đồng thời, giờ chiếu liền kề, vòng đời, phạm vi Manager và giữ ghế trên suất vừa tạo. Khi thiếu biến này, các ca PostgreSQL được bỏ qua.
+
 Thêm phòng dùng lại giao dịch tạo phòng và sơ đồ ghế của catalog. Khi cập nhật, phòng đã có suất chiếu giữ định dạng hiện tại. Phòng và bảng giá có trạng thái hoạt động, phim có trạng thái sắp chiếu, đang chiếu và đã kết thúc. Dữ liệu trùng trả 409 để người dùng điều chỉnh form.
