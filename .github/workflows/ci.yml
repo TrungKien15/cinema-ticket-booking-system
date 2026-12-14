@@ -63,3 +63,6 @@ jobs:
         run: npm test
         env:
           PAYMENT_DATABASE_TEST_URL: postgresql://cinema_test@localhost:${{ job.services.payment-postgres.ports[5432] }}/cinema_payment_test
+
+      - name: Enforce Core API coverage (>= 60%)
+        run: npm run test:coverage --workspace=@cinema/api
