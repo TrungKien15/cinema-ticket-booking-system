@@ -30,3 +30,20 @@ export const sendTicketSchema = ticketEmailDetailsSchema.omit({ customerEmail: t
   bookingId: z.uuid(),
   recipientEmail: z.string().trim().max(254).pipe(z.email()),
 });
+
+export const sendCancellationSchema = z.strictObject({
+  bookingId: z.uuid(),
+  bookingCode: label.max(20),
+  recipientEmail: z.string().trim().max(254).pipe(z.email()),
+  customerName: z.string().trim().nullish(),
+  cinemaName: label,
+  movieTitle: label,
+  roomName: label,
+  showtimeStartsAt: z.iso.datetime({ offset: true }),
+  seatCodes: z.array(label).min(1),
+  totalAmountVnd: z.int().nonnegative(),
+  refundAmountVnd: z.int().nonnegative(),
+  refundPercentage: z.int().min(0).max(100),
+  cancelledAt: z.iso.datetime({ offset: true }),
+  reason: z.string().trim().max(255).nullish(),
+});

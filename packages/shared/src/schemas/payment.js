@@ -38,6 +38,25 @@ export const paymentAttemptSchema = createPaymentAttemptSchema.extend({
   expiresAt,
 });
 
+export const paymentRefundParamsSchema = z.object({ transactionCode });
+
+export const createPaymentRefundSchema = z.strictObject({
+  refundRequestId: z.uuid(),
+  amountVnd,
+  reason: z.string().trim().min(1).max(255).optional(),
+});
+
+export const paymentRefundSchema = z.strictObject({
+  refundId: z.uuid(),
+  refundRequestId: z.uuid(),
+  transactionCode,
+  bookingId,
+  amountVnd,
+  status: z.literal('succeeded'),
+  reason: z.string().nullable(),
+  refundedAt: z.iso.datetime(),
+});
+
 export const paymentWebhookEventSchema = z.strictObject({
   eventId: z.uuid(),
   eventType: z.enum(['payment.succeeded', 'payment.expired']),
