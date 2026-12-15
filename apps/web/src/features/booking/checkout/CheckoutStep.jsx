@@ -8,6 +8,7 @@ import {
   isHoldExpiredError,
   useCreateBooking,
 } from '@/api/bookingApi';
+import { generatePaymentAttemptId } from '@/api/paymentApi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -118,6 +119,10 @@ export function CheckoutStep({ onHoldExpired }) {
         idempotencyKey,
       });
 
+      const resolvedBookingId = result.bookingId ?? state.bookingId;
+      const resolvedBookingCode = result.bookingCode ?? state.bookingCode;
+      const nextExpiresAt = result.payment?.expiresAt ?? result.holdExpiresAt ?? null;
+
       dispatch({
         type: BOOKING_ACTIONS.SET_CUSTOMER_INFO,
         payload: customerInfo,
@@ -125,8 +130,27 @@ export function CheckoutStep({ onHoldExpired }) {
       dispatch({
         type: BOOKING_ACTIONS.SET_BOOKING_CREATED,
         payload: {
-          bookingId: result.bookingId ?? state.bookingId,
-          bookingCode: result.bookingCode ?? state.bookingCode,
+          bookingId: resolvedBookingId,
+          bookingCode: resolvedBookingCode,
+        },
+      });
+      if (nextExpiresAt) {
+        dispatch({
+          type: BOOKING_ACTIONS.SET_HOLD_TOKEN,
+          payload: {
+            holdToken: state.holdToken,
+            holdExpiresAt: nextExpiresAt,
+            bookingId: resolvedBookingId,
+            bookingCode: resolvedBookingCode,
+          },
+        });
+      }
+      dispatch({
+        type: BOOKING_ACTIONS.SET_PAYMENT_INTENT,
+        payload: {
+          transactionCode: result.payment?.transactionCode ?? null,
+          paymentExpiresAt: nextExpiresAt ?? state.holdExpiresAt,
+          paymentAttemptId: generatePaymentAttemptId(),
         },
       });
       dispatch({ type: BOOKING_ACTIONS.NEXT_STEP });
