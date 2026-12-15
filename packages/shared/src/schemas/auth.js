@@ -26,6 +26,20 @@ export const verifyEmailSchema = z.object({
   token: z.string().trim().min(1, 'Mã xác thực không hợp lệ'),
 });
 
+export const sendVerificationEmailSchema = z.object({
+  email: z.string().trim().max(254).pipe(z.email()),
+  fullName: z.string().trim().min(2).max(150),
+  verifyUrl: z.string().max(2048).pipe(z.url({ protocol: /^https?$/ })),
+});
+
+export function buildEmailVerificationUrl(clientUrl, token) {
+  const url = new URL(clientUrl);
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/verify-email`;
+  url.search = new URLSearchParams({ token }).toString();
+  url.hash = '';
+  return url.href;
+}
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
   newPassword: passwordRule,

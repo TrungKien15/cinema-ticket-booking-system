@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashToken, signAccessToken } from '../src/auth/tokens.js';
+import { env } from '../src/config/env.js';
 
 const { mockState, mockDb } = vi.hoisted(() => {
   const state = {
@@ -176,6 +177,34 @@ describe('Auth API Integration & Security Tests', () => {
     // Unknown -> 400
     const invalid = await request(app).post('/api/v1/auth/verify-email').send({ token: 'unknown' });
     expect(invalid.status).toBe(400);
+  });
+
+  it('dispatches the one-time frontend link to Notification API after registration', async () => {
+    const dispatch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true });
+    try {
+      const email = 'kh31@cinema.test';
+      const fullName = 'Khách thử Kh3.1';
+      const response = await request(app).post('/api/v1/auth/register')
+        .send({ email, fullName, password: 'Password123' });
+
+      expect(response.status).toBe(201);
+      expect(dispatch).toHaveBeenCalledOnce();
+      const [[url, options]] = dispatch.mock.calls;
+      expect(url).toBe(`${env.NOTIFICATION_API_URL}/notifications/verify-email`);
+      expect(options.headers['X-Internal-Api-Key']).toBe(env.INTERNAL_API_KEY);
+      const notification = JSON.parse(options.body);
+      expect(notification.email).toBe(email);
+      expect(notification.fullName).toBe(fullName);
+      const link = new URL(notification.verifyUrl);
+      expect(link.origin).toBe(new URL(env.CLIENT_URL).origin);
+      expect(link.pathname).toMatch(/\/verify-email$/);
+      const token = link.searchParams.get('token');
+      expect(token).toMatch(/^[a-f0-9]{64}$/);
+      expect(mockState.emailTokens[0].token_hash).toBe(hashToken(token));
+      expect(response.text).not.toContain(token);
+    } finally {
+      dispatch.mockRestore();
+    }
   });
 
   it('logs in, sets HttpOnly SameSite=Strict cookie, rotates refresh token, and revokes whole family on reuse', async () => {

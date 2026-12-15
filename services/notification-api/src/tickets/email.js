@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ticketEmailDetailsSchema } from '@cinema/shared';
+import { escapeHtml } from '../templates/escape-html.js';
 import { generateTicketQr } from './qr.js';
 
 const cinemaLogo = readFileSync(new URL('./cinema-logo.png', import.meta.url));
@@ -11,12 +12,6 @@ const showDate = new Intl.DateTimeFormat('vi-VN', {
 const showTime = new Intl.DateTimeFormat('vi-VN', {
   timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
-
-const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-
-function escapeHtml(text) {
-  return text.replace(/[&<>"']/g, (character) => htmlEntities[character]);
-}
 
 /**
  * Builds the HTML, text and inline attachments for Nodemailer.

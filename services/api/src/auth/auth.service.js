@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
+import { buildEmailVerificationUrl } from '@cinema/shared';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
@@ -44,8 +45,8 @@ export function toSafeUserDto(row) {
 }
 
 async function dispatchVerificationNotification(email, fullName, rawToken) {
-  const verifyUrl = `${env.CLIENT_URL}/verify-email?token=${rawToken}`;
   try {
+    const verifyUrl = buildEmailVerificationUrl(env.CLIENT_URL, rawToken);
     const response = await fetch(`${env.NOTIFICATION_API_URL}/notifications/verify-email`, {
       method: 'POST',
       headers: {
@@ -53,14 +54,14 @@ async function dispatchVerificationNotification(email, fullName, rawToken) {
         'X-Internal-Api-Key': env.INTERNAL_API_KEY,
       },
       body: JSON.stringify({ email, fullName, verifyUrl }),
+      redirect: 'error',
       signal: AbortSignal.timeout(3000),
     });
     if (!response.ok) {
       logger.warn({ status: response.status }, 'Notification API returned non-OK for verification email');
     }
-  } catch (err) {
-    // Non-blocking fallback when notification-api is unavailable in local dev/test
-    logger.info({ email, errCode: err.code }, 'Verification email queued via fallback logger');
+  } catch {
+    logger.warn('Could not deliver account verification email');
   }
 }
 
