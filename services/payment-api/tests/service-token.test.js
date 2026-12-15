@@ -8,6 +8,7 @@ import { serviceTokenPublicKey, signTestServiceToken } from './fixtures/service-
 
 const createIntent = '/api/v1/payments/create-intent';
 const createAttempt = `/api/v1/payments/${randomUUID()}/attempts`;
+const createRefund = `/api/v1/payments/${randomUUID()}/refunds`;
 
 describe('Core service token for Payment writes', () => {
   let api;
@@ -58,6 +59,7 @@ describe('Core service token for Payment writes', () => {
   it.each([
     [createIntent, PAYMENT_SERVICE_TOKEN.CREATE_INTENT],
     [createAttempt, PAYMENT_SERVICE_TOKEN.CREATE_ATTEMPT],
+    [createRefund, PAYMENT_SERVICE_TOKEN.CREATE_REFUND],
   ])('allows the matching scope to reach body validation for %s', async (path, scope) => {
     const token = await signTestServiceToken(scope);
     expect((await post(path, token).send({})).status).toBe(422);
@@ -73,7 +75,7 @@ describe('Core service token for Payment writes', () => {
   });
 
   it('protects the unversioned aliases with the same token requirement', async () => {
-    for (const path of [createIntent, createAttempt]) {
+    for (const path of [createIntent, createAttempt, createRefund]) {
       expect((await post(path.replace('/api/v1', '')).send({})).status).toBe(401);
     }
   });
