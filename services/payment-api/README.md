@@ -10,6 +10,7 @@ Core gửi cả `X-Internal-Api-Key` lẫn `Authorization: Bearer <token>` khi t
 | --- | --- |
 | `POST /api/v1/payments/create-intent` | `payments:create-intent` |
 | `POST /api/v1/payments/{transactionCode}/attempts` | `payments:attempts:write` |
+| `POST /api/v1/payments/{transactionCode}/refunds` | `payments:refunds:write` |
 
 Khóa riêng nằm ở Core. Điền khóa công khai Ed25519 vào `PAYMENT_SERVICE_TOKEN_PUBLIC_KEY` dưới dạng SPKI DER mã hóa base64. Có thể lấy giá trị từ khóa riêng của Core bằng `openssl pkey -in core-ed25519.pem -pubout -outform DER | openssl base64 -A`. Dùng cặp khóa riêng cho từng môi trường. Thiếu khóa công khai thì API ghi trả `503`, còn health check và OpenAPI vẫn truy cập được. Token sai hoặc hết hạn trả `401`, token thiếu scope trả `403`.
 
@@ -66,6 +67,24 @@ API giới hạn 300 yêu cầu/phút/IP toàn dịch vụ và 30 yêu cầu/ph�
 Payment lưu sự kiện `payment.succeeded` vào `payment_webhook_outbox` cùng giao dịch thu tiền. Tiến trình gửi lấy sự kiện còn chờ từ PostgreSQL khi dịch vụ chạy. Đặt `CORE_API_URL` tới URL gốc API của Core (gồm `/api/v1`) và cấu hình cùng `WEBHOOK_HMAC_SECRET` cho hai dịch vụ. Payment gửi tới `/webhooks/payment` theo cấu trúc trong `@cinema/shared`.
 
 Mỗi lần gửi dùng thời điểm gửi và chữ ký mới. `eventId`, `occurredAt` và nội dung sự kiện được giữ theo bản ghi đã lưu. HTTP `2xx` xác nhận đã gửi, kể cả khi Core nhận diện sự kiện trùng. Payment lên lịch gửi lại sau lỗi kết nối, `408`, `429` hoặc `5xx`, với khoảng chờ tăng tới tối đa 5 phút. Các phản hồi khác được lưu dưới dạng lỗi để kiểm tra.
+
+## Hoàn tiền giao dịch (N3.1)
+
+Core gọi `POST /api/v1/payments/{transactionCode}/refunds` (hoặc `/payments/{transactionCode}/refunds`) với scope `payments:refunds:write` khi xử lý hủy vé.
+
+```json
+{
+  "refundRequestId": "b0000000-0000-4000-8000-000000000042",
+  "amountVnd": 95000,
+  "reason": "Khách hủy vé trước 24 giờ"
+}
+```
+
+- `201 Created`: Hoàn tiền mới thành công; cập nhật `payments.status = 'refunded'`, ghi bản ghi vào `refund_requests` và `payment_transactions (kind = 'refund')`.
+- `200 OK`: Yêu cầu lặp lại với cùng `refundRequestId`, `amountVnd` và `reason` (idempotent).
+- `404 PAYMENT_INTENT_NOT_FOUND`: Không tìm thấy giao dịch.
+- `409`: `PAYMENT_NOT_REFUNDABLE` (giao dịch chưa `succeeded`), `PAYMENT_ALREADY_REFUNDED`, `REFUND_AMOUNT_EXCEEDS_PAYMENT` hoặc `REFUND_REQUEST_CONFLICT` (`refundRequestId` bị dùng lại với số tiền/lý do khác).
+- Migration `202612150001_add_refund_idempotency.js` bổ sung `refund_request_id`, `reason` trên `refund_requests` và chỉ mục duy nhất `payment_transactions_successful_refund_unique` bảo đảm tối đa một giao dịch hoàn tiền thành công cho mỗi `payment_id`.
 
 ## CSDL và kiểm thử
 

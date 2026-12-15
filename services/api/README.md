@@ -25,7 +25,7 @@ Dịch vụ backend chính của hệ thống **Cinema Ticket Booking System** c
   - `GET /cinemas/:cinemaId/rooms`, `POST /cinemas/:cinemaId/rooms` (Admin), `GET /rooms/:roomId/seats`, `PUT /rooms/:roomId/seats` (Admin)
 - **Movies & Genres (`/api/v1`):** `GET /genres`, `GET /movies`, `GET /movies/search`, `GET /movies/:movieIdOrSlug`, `POST /movies` (Admin), `PATCH /movies/:movieId` (Admin)
 - **Showtimes & Combos (`/api/v1`):** `GET /showtimes`, `GET /showtimes/:showtimeId`, `GET /showtimes/:showtimeId/seats`, `GET /combos`, `POST /showtimes` (Admin/Manager), `PATCH /showtimes/:showtimeId` (Admin/Manager)
-- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /` (checkout + tạo Payment Intent Ed25519), `GET /:bookingId`, `POST /:bookingId/pay` (giả lập thanh toán S2S), `POST /lookup`
+- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /` (checkout + tạo Payment Intent Ed25519), `GET /:bookingId`, `POST /:bookingId/pay` (giả lập thanh toán S2S), `POST /:bookingId/cancel` (hủy vé & hoàn tiền), `POST /cancel-by-code` (hủy vé bằng mã đặt chỗ + email), `POST /lookup`
 - **Webhooks (`/api/v1/webhooks`):** `POST /payment` (HMAC-SHA256 + anti-replay 5 phút + idempotent `eventId`)
 
 Webhook thanh toán thành công xác nhận đơn khi đơn còn `pending` và Core đặt được ghế đang giữ cho đơn đó. Nếu ghế đã nhả, Core lưu lý do và số tiền cần đối soát vào `processed_webhook_events`, rồi trả HTTP `200` với `reconciliationRequired: true`. Gửi lại cùng `eventId` trả kết quả đối soát đã ghi và không gửi vé.
@@ -78,3 +78,22 @@ Các thao tác ghi lịch khóa phòng trong giao dịch trước khi kiểm tra
 Kiểm thử PostgreSQL dùng database riêng đã chạy migration. Tại thư mục gốc, đặt `SCHEDULING_DATABASE_TEST_URL` thành URL database thử nghiệm và chạy `npm test -w @cinema/api -- tests/showtime-scheduling.integration.test.js`. Bộ test tạo và xóa fixture riêng, kiểm tra tạo đồng thời, giờ chiếu liền kề, vòng đời, phạm vi Manager và giữ ghế trên suất vừa tạo. Khi thiếu biến này, các ca PostgreSQL được bỏ qua.
 
 Thêm phòng dùng lại giao dịch tạo phòng và sơ đồ ghế của catalog. Khi cập nhật, phòng đã có suất chiếu giữ định dạng hiện tại. Phòng và bảng giá có trạng thái hoạt động, phim có trạng thái sắp chiếu, đang chiếu và đã kết thúc. Dữ liệu trùng trả 409 để người dùng điều chỉnh form.
+
+## 6. Chính sách Hủy vé & Hoàn tiền (N3.1)
+
+Core cung cấp hai endpoint hủy vé cho đơn ở trạng thái `confirmed` và chưa check-in:
+- `POST /api/v1/bookings/:bookingId/cancel`: dành cho khách sở hữu (`user_id` hoặc header `X-Hold-Token`), `manager` thuộc cụm rạp của đơn hoặc `admin` (trả `404` nếu không có quyền / `staff`).
+- `POST /api/v1/bookings/cancel-by-code`: dành cho khách vãng lai hoặc thành viên tra cứu bằng `{ bookingCode, customerEmail, reason? }` (khớp email đơn đặt hoặc email tài khoản; trả `404` nếu không khớp).
+
+Quy tắc chính sách hoàn tiền (Phương án A):
+
+| Điều kiện suất chiếu | Kết quả | Tỉ lệ hoàn tiền | Mã chính sách (`policyApplied`) |
+| --- | --- | --- | --- |
+| Suất chiếu bị rạp hủy (`showtime.status = 'cancelled'`) | Cho phép hủy | `100%` | `SHOWTIME_CANCELLED_FULL_REFUND` |
+| Trước giờ chiếu `>= 24 giờ` (`on_sale`) | Cho phép hủy | `100%` | `BEFORE_24H_FULL_REFUND` |
+| Trước giờ chiếu từ `2 giờ` đến `< 24 giờ` (`on_sale`) | Cho phép hủy | `50%` | `BEFORE_2H_PARTIAL_REFUND` |
+| Dưới `2 giờ`, suất chiếu `started`/`completed`, hoặc đã `checked_in` | Từ chối (`409`) | `0%` | — |
+
+Sau khi Payment API (`POST /api/v1/payments/:transactionCode/refunds`, scope `payments:refunds:write`) xác nhận hoàn tiền thành công với khóa idempotency `refundRequestId = bookingId`, Core khóa đơn (`FOR UPDATE`), cập nhật `bookings.status = 'cancelled'`, `cancelled_at`, giải phóng ghế (`booking_seats.status = 'released'`) và gửi thông báo fail-safe tới Notification API:
+- **Endpoint quy ước cho `Kh3.2`:** `POST /api/v1/notifications/send-cancellation` (header `X-Internal-Api-Key`).
+- **Payload Zod (`sendCancellationSchema` trong `@cinema/shared`):** `{ bookingId, bookingCode, recipientEmail, customerName, cinemaName, movieTitle, roomName, showtimeStartsAt, seatCodes, totalAmountVnd, refundAmountVnd, refundPercentage, cancelledAt, reason }`. Lỗi từ Notification API chỉ ghi log cảnh báo để không làm hỏng giao dịch hủy vé đã hoàn tiền.
