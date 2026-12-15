@@ -25,7 +25,7 @@ Dịch vụ backend chính của hệ thống **Cinema Ticket Booking System** c
   - `GET /cinemas/:cinemaId/rooms`, `POST /cinemas/:cinemaId/rooms` (Admin), `GET /rooms/:roomId/seats`, `PUT /rooms/:roomId/seats` (Admin)
 - **Movies & Genres (`/api/v1`):** `GET /genres`, `GET /movies`, `GET /movies/search`, `GET /movies/:movieIdOrSlug`, `POST /movies` (Admin), `PATCH /movies/:movieId` (Admin)
 - **Showtimes & Combos (`/api/v1`):** `GET /showtimes`, `GET /showtimes/:showtimeId`, `GET /showtimes/:showtimeId/seats`, `GET /combos`, `POST /showtimes` (Admin/Manager), `PATCH /showtimes/:showtimeId` (Admin/Manager)
-- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /lookup`
+- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /` (checkout + tạo Payment Intent Ed25519), `GET /:bookingId`, `POST /:bookingId/pay` (giả lập thanh toán S2S), `POST /lookup`
 - **Webhooks (`/api/v1/webhooks`):** `POST /payment` (HMAC-SHA256 + anti-replay 5 phút + idempotent `eventId`)
 
 Webhook thanh toán thành công xác nhận đơn khi đơn còn `pending` và Core đặt được ghế đang giữ cho đơn đó. Nếu ghế đã nhả, Core lưu lý do và số tiền cần đối soát vào `processed_webhook_events`, rồi trả HTTP `200` với `reconciliationRequired: true`. Gửi lại cùng `eventId` trả kết quả đối soát đã ghi và không gửi vé.
@@ -61,5 +61,20 @@ Portal có ba trang `/admin/catalog/movies`, `/admin/catalog/rooms` và `/admin/
 Các endpoint `GET /api/v1/admin/movies`, `/admin/rooms`, `/admin/pricing` nhận `page`, `pageSize`, `q`, `status`. Phòng và bảng giá hỗ trợ thêm `format`, danh sách phòng hỗ trợ `cinemaId`. Endpoint tương ứng hỗ trợ `POST` để thêm và `PATCH /:id` để cập nhật. Đặc tả chi tiết có trong `/openapi.json` và `/api/docs`.
 
 Admin sửa được cả ba danh mục. Manager xem phim và bảng giá dùng chung, thêm/sửa phòng trong rạp được giao. Backend kiểm tra tài khoản hiện tại ở mỗi yêu cầu và trả 404 khi Manager truy cập phòng hoặc rạp ngoài phạm vi. Bảng giá dùng chung theo tổ hợp định dạng, loại ghế và loại ngày, mỗi tổ hợp có một bản ghi.
+
+### Lên lịch suất chiếu (Nh2.3)
+
+Trang `/admin/showtimes` hỗ trợ lọc theo rạp, ngày Việt Nam, trạng thái và phân trang. Admin thao tác mọi rạp, Manager chỉ thao tác rạp được phân công. Chọn **Tạo suất chiếu**, tìm phim, chọn phòng đang hoạt động, nhập giờ Việt Nam và giá vé cơ bản, rồi chọn **Tạo và mở bán**. Giờ kết thúc được tính từ thời lượng phim, định dạng lấy theo phòng. Suất chiếu mới xuất hiện trong lịch đặt vé công khai, liên kết **Xem đặt vé** mở sơ đồ ghế thật.
+
+- `GET /api/v1/admin/showtimes` trả danh sách trong phạm vi quản lý, mặc định `status=all`.
+- `GET /api/v1/admin/showtimes/rooms?cinemaId=...` trả toàn bộ phòng đang hoạt động của rạp được phép quản lý.
+- `POST /api/v1/admin/showtimes` tạo suất chiếu với trạng thái `on_sale`.
+- `PATCH /api/v1/admin/showtimes/:id` chuyển `on_sale → started → completed`. Có thể hủy từ `on_sale` hoặc `started` qua API. Không mở lại suất đã hoàn tất hoặc đã hủy.
+
+Các thao tác ghi lịch khóa phòng trong giao dịch trước khi kiểm tra trùng giờ để hai yêu cầu đồng thời không tạo lịch chồng nhau. API từ chối chỉnh thời gian và giá sau khi ngừng mở bán. Quy tắc vòng đời, trùng lịch và định dạng phòng cũng áp dụng cho các endpoint ghi `/showtimes` hiện có.
+
+Để bàn giao cho luồng đặt vé, đăng nhập `manager.hcm@cinema.vn` sau khi chạy seed, tạo một suất trong tương lai, giữ trạng thái **Đang mở bán** và gửi URL từ **Xem đặt vé** cho người kiểm thử. Sau khi bắt đầu chiếu, suất ngừng xuất hiện trong danh sách mở bán.
+
+Kiểm thử PostgreSQL dùng database riêng đã chạy migration. Tại thư mục gốc, đặt `SCHEDULING_DATABASE_TEST_URL` thành URL database thử nghiệm và chạy `npm test -w @cinema/api -- tests/showtime-scheduling.integration.test.js`. Bộ test tạo và xóa fixture riêng, kiểm tra tạo đồng thời, giờ chiếu liền kề, vòng đời, phạm vi Manager và giữ ghế trên suất vừa tạo. Khi thiếu biến này, các ca PostgreSQL được bỏ qua.
 
 Thêm phòng dùng lại giao dịch tạo phòng và sơ đồ ghế của catalog. Khi cập nhật, phòng đã có suất chiếu giữ định dạng hiện tại. Phòng và bảng giá có trạng thái hoạt động, phim có trạng thái sắp chiếu, đang chiếu và đã kết thúc. Dữ liệu trùng trả 409 để người dùng điều chỉnh form.

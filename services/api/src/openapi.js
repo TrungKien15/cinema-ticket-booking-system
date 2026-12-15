@@ -15,8 +15,10 @@ import {
   adminPricingRowSchema,
   adminCatalogMetaSchema,
   bookingLookupSchema,
+  bookingPaySchema,
   bookingTicketSchema,
   changePasswordSchema,
+  checkoutBookingSchema,
   cinemaCreateSchema,
   cinemaQuerySchema,
   cinemaUpdateSchema,
@@ -34,6 +36,10 @@ import {
   showtimeCreateSchema,
   showtimeQuerySchema,
   showtimeUpdateSchema,
+  schedulingCreateSchema,
+  schedulingQuerySchema,
+  schedulingUpdateSchema,
+  scheduledShowtimeSchema,
   verifyEmailSchema,
 } from '@cinema/shared';
 import { z } from 'zod';
@@ -411,6 +417,52 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
+  path: '/bookings',
+  tags: ['Bookings'],
+  summary: 'Xác nhận thông tin đặt vé, lưu combo bắp nước và tạo phiên thanh toán (K3.1)',
+  request: { body: { required: true, content: json(checkoutBookingSchema) } },
+  responses: {
+    200: ok('Đã cập nhật đơn đặt vé và khởi tạo Payment Intent', z.any()),
+    400: err('Combo không hợp lệ hoặc đã ngừng bán'),
+    404: err('Không tìm thấy phiên giữ ghế'),
+    409: err('Phiên giữ ghế hết hạn hoặc xung đột phiên thanh toán'),
+    422: err('Dữ liệu đặt vé không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/bookings/{bookingId}',
+  tags: ['Bookings'],
+  summary: 'Xem trạng thái và chi tiết đơn đặt vé (chống IDOR bằng holdToken hoặc tài khoản sở hữu)',
+  request: {
+    params: z.object({ bookingId: z.uuid() }),
+    query: z.object({ holdToken: z.string().trim().min(1).max(64).optional() }),
+  },
+  responses: {
+    200: ok('Chi tiết đơn đặt vé', z.any()),
+    404: err('Không tìm thấy đơn đặt vé'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/{bookingId}/pay',
+  tags: ['Bookings'],
+  summary: 'Thực hiện lần thử thanh toán giả lập qua Payment API (gắn JWT Ed25519 phía server)',
+  request: {
+    params: z.object({ bookingId: z.uuid() }),
+    body: { required: true, content: json(bookingPaySchema) },
+  },
+  responses: {
+    200: ok('Kết quả lần thử thanh toán', z.any()),
+    404: err('Không tìm thấy đơn đặt vé'),
+    409: err('Đơn hàng không còn hợp lệ hoặc phiên giữ hết hạn'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
   path: '/webhooks/payment',
   tags: ['Webhooks'],
   summary: 'Nhận kết quả thanh toán từ Payment API (HMAC-SHA256 + Anti-Replay 5 phút + Idempotent)',
@@ -456,6 +508,47 @@ registry.registerPath({
     404: err('Rạp không tồn tại hoặc ngoài phạm vi quản lý'),
   },
 });
+
+registry.registerPath({
+  method: 'get', path: '/admin/showtimes', tags: ['Administration'],
+  summary: 'Lịch chiếu theo phạm vi rạp, mặc định tất cả trạng thái',
+  security: [{ BearerAuth: [] }], request: { query: schedulingQuerySchema },
+  responses: {
+    200: { description: 'Danh sách suất chiếu', content: json(z.object({ success: z.literal(true), data: z.array(scheduledShowtimeSchema), meta: adminCatalogMetaSchema })) },
+    401: err('Chưa đăng nhập'), 403: err('Thiếu quyền quản trị'),
+    404: err('Rạp ngoài phạm vi quản lý'), 422: err('Bộ lọc không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get', path: '/admin/showtimes/rooms', tags: ['Administration'],
+  summary: 'Danh sách phòng đang hoạt động để lên lịch',
+  security: [{ BearerAuth: [] }], request: { query: z.object({ cinemaId: z.uuid() }) },
+  responses: {
+    200: ok('Phòng thuộc rạp được quản lý', z.array(adminRoomRowSchema.omit({ cinemaName: true }))),
+    401: err('Chưa đăng nhập'), 403: err('Thiếu quyền quản trị'),
+    404: err('Rạp không tồn tại hoặc ngoài phạm vi'), 422: err('Mã rạp không hợp lệ'),
+  },
+});
+
+for (const method of ['post', 'patch']) {
+  registry.registerPath({
+    method, path: `/admin/showtimes${method === 'patch' ? '/{id}' : ''}`, tags: ['Administration'],
+    summary: method === 'post' ? 'Tạo và mở bán suất chiếu' : 'Cập nhật suất chiếu theo vòng đời on_sale → started → completed',
+    security: [{ BearerAuth: [] }],
+    request: {
+      ...(method === 'patch' && { params: z.object({ id: z.uuid() }) }),
+      body: { required: true, content: json(method === 'post' ? schedulingCreateSchema : schedulingUpdateSchema) },
+    },
+    responses: {
+      [method === 'post' ? 201 : 200]: ok('Đã lưu suất chiếu', scheduledShowtimeSchema),
+      400: err('Phòng không thuộc rạp'), 401: err('Chưa đăng nhập'), 403: err('Thiếu quyền quản trị'),
+      404: err('Dữ liệu không tồn tại hoặc ngoài phạm vi'),
+      409: err('Trùng lịch, chuyển trạng thái không hợp lệ hoặc suất chiếu không còn được sửa'),
+      422: err('Thời gian, giá vé hoặc định dạng không hợp lệ'),
+    },
+  });
+}
 
 for (const resource of [
   { name: 'movies', row: adminMovieRowSchema, create: adminMovieFormSchema, update: adminMovieFormSchema },

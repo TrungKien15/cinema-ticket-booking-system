@@ -27,6 +27,7 @@ const envSchema = z.object({
   WEBHOOK_HMAC_SECRET: isTest
     ? z.string().default('test_webhook_hmac_secret_key_12345')
     : z.string().min(16),
+  PAYMENT_SERVICE_TOKEN_PRIVATE_KEY: z.string().trim().default(''),
   PAYMENT_API_URL: z.string().url().default('http://localhost:4002/api/v1'),
   NOTIFICATION_API_URL: z.string().url().default('http://localhost:4003/api/v1'),
   CLIENT_URL: z.string().url().default('http://localhost:5173'),

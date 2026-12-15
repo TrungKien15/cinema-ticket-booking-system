@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, timingSafeEqual } from 'node:crypto';
 import { SignJWT, jwtVerify } from 'jose';
 import { PAYMENT_WEBHOOK_HEADERS } from '@cinema/shared';
 import { env } from '../config/env.js';
@@ -67,6 +67,24 @@ export function verifyWebhookSignature(req, _res, next) {
   }
 
   return next();
+}
+
+/**
+ * Load an Ed25519 private key from either PEM or base64-encoded PKCS#8 DER (matching Payment's SPKI DER format).
+ */
+export function loadServiceTokenPrivateKey(encodedKey) {
+  if (!encodedKey) return null;
+  const trimmed = String(encodedKey).trim();
+  if (!trimmed) return null;
+
+  const privateKey = trimmed.startsWith('-----BEGIN')
+    ? createPrivateKey(trimmed)
+    : createPrivateKey({ key: Buffer.from(trimmed, 'base64'), format: 'der', type: 'pkcs8' });
+
+  if (privateKey.asymmetricKeyType !== 'ed25519') {
+    throw new Error('PAYMENT_SERVICE_TOKEN_PRIVATE_KEY must be an Ed25519 private key');
+  }
+  return privateKey;
 }
 
 /**

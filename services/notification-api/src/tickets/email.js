@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { z } from 'zod';
+import { ticketEmailDetailsSchema } from '@cinema/shared';
 import { generateTicketQr } from './qr.js';
 
 const cinemaLogo = readFileSync(new URL('./cinema-logo.png', import.meta.url));
@@ -10,22 +10,6 @@ const showDate = new Intl.DateTimeFormat('vi-VN', {
 });
 const showTime = new Intl.DateTimeFormat('vi-VN', {
   timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-
-const label = z.string().trim().min(1);
-const ticketDetails = z.object({
-  cinemaName: label,
-  movieTitle: label,
-  showtimeStartsAt: z.iso.datetime({ offset: true }),
-  roomName: label,
-  seatCodes: z.array(label).min(1),
-  combos: z.array(z.object({
-    name: label,
-    quantity: z.number().int().positive(),
-  })).default([]),
-  customerName: z.string().trim().nullish(),
-  customerEmail: z.string().trim().pipe(z.union([z.literal(''), z.email()])).nullish(),
-  notes: z.string().trim().nullish(),
 });
 
 const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -42,7 +26,7 @@ export async function buildTicketEmail(ticket) {
   const {
     cinemaName, movieTitle, showtimeStartsAt, roomName, seatCodes, combos,
     customerName, customerEmail, notes,
-  } = ticketDetails.parse(ticket);
+  } = ticketEmailDetailsSchema.parse(ticket);
   const qrImage = await generateTicketQr(ticket);
   const showtime = new Date(showtimeStartsAt);
   const screening = `${showTime.format(showtime)} · ${showDate.format(showtime)}`;

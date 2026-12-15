@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import { randomUUID } from 'crypto';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { ticketRoutes } from './tickets/send-ticket.routes.js';
 
 export const app = express();
 
@@ -41,6 +42,8 @@ app.get('/health', (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+app.use('/api/v1/notifications', ticketRoutes);
 
 // 404 handler
 app.use((req, res) => {
