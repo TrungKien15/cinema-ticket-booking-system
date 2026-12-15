@@ -3,9 +3,12 @@ import {
   apiResponseSchema,
   createPaymentAttemptSchema,
   createPaymentIntentSchema,
+  createPaymentRefundSchema,
   paymentAttemptParamsSchema,
   paymentAttemptSchema,
   paymentIntentSchema,
+  paymentRefundParamsSchema,
+  paymentRefundSchema,
   PAYMENT_SERVICE_TOKEN,
 } from '@cinema/shared';
 import { z } from 'zod';
@@ -13,6 +16,7 @@ import { z } from 'zod';
 export const API_BASE_PATH = '/api/v1';
 export const CREATE_INTENT_PATH = '/payments/create-intent';
 export const PAYMENT_ATTEMPTS_PATH = '/payments/:transactionCode/attempts';
+export const PAYMENT_REFUNDS_PATH = '/payments/:transactionCode/refunds';
 export const INTERNAL_API_KEY_HEADER = 'X-Internal-Api-Key';
 
 const registry = new OpenAPIRegistry();
@@ -85,6 +89,25 @@ registry.registerPath({
     201: success(paymentAttemptSchema, 'New attempt recorded, including a simulated decline'),
     404: error('Payment intent not found'),
     409: error('Payment intent expired, closed, or attempt ID reused with different data'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: PAYMENT_REFUNDS_PATH.replace(':transactionCode', '{transactionCode}'),
+  summary: 'Refund a succeeded payment transaction idempotently',
+  description: `Required service scope: ${PAYMENT_SERVICE_TOKEN.CREATE_REFUND}`,
+  security: serviceSecurity,
+  request: {
+    params: paymentRefundParamsSchema,
+    body: { required: true, content: json(createPaymentRefundSchema) },
+  },
+  responses: {
+    ...commonErrorResponses,
+    200: success(paymentRefundSchema, 'Previously recorded refund for the same refundRequestId'),
+    201: success(paymentRefundSchema, 'Refund processed and recorded'),
+    404: error('Payment intent not found'),
+    409: error('Payment not refundable, already refunded, refund amount exceeds payment, or refundRequestId conflict'),
   },
 });
 
