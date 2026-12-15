@@ -71,3 +71,12 @@ export function submitPaymentAttempt({ transactionCode, attemptId, method, outco
     requestId,
   });
 }
+
+export function requestPaymentRefund({ transactionCode, refundRequestId, amountVnd, reason, requestId }) {
+  return callPaymentApi({
+    path: `/payments/${encodeURIComponent(transactionCode)}/refunds`,
+    body: { refundRequestId, amountVnd, ...(reason && { reason }) },
+    scope: PAYMENT_SERVICE_TOKEN.CREATE_REFUND,
+    requestId,
+  });
+}

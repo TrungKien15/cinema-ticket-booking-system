@@ -17,6 +17,9 @@ import {
   bookingLookupSchema,
   bookingPaySchema,
   bookingTicketSchema,
+  cancelBookingByCodeSchema,
+  cancelBookingResponseSchema,
+  cancelBookingSchema,
   changePasswordSchema,
   checkoutBookingSchema,
   cinemaCreateSchema,
@@ -458,6 +461,41 @@ registry.registerPath({
     200: ok('Kết quả lần thử thanh toán', z.any()),
     404: err('Không tìm thấy đơn đặt vé'),
     409: err('Đơn hàng không còn hợp lệ hoặc phiên giữ hết hạn'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/{bookingId}/cancel',
+  tags: ['Bookings'],
+  summary: 'Hủy vé và hoàn tiền qua Payment API theo chính sách (trước >=24h: 100%, 2h–24h: 50%)',
+  security: [{ BearerAuth: [] }, {}],
+  request: {
+    params: z.object({ bookingId: z.uuid() }),
+    body: { required: true, content: json(cancelBookingSchema) },
+  },
+  responses: {
+    200: ok('Đã hủy vé và xử lý hoàn tiền', cancelBookingResponseSchema),
+    404: err('Không tìm thấy đơn đặt vé'),
+    409: err('Đơn vé không đủ điều kiện hủy theo chính sách hoặc đã hủy/soát vé'),
+    422: err('Dữ liệu hủy vé không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/bookings/cancel-by-code',
+  tags: ['Bookings'],
+  summary: 'Hủy vé bằng mã đặt chỗ và email đặt vé (hỗ trợ khách vãng lai & thành viên)',
+  request: {
+    body: { required: true, content: json(cancelBookingByCodeSchema) },
+  },
+  responses: {
+    200: ok('Đã hủy vé và xử lý hoàn tiền', cancelBookingResponseSchema),
+    404: err('Không tìm thấy đơn đặt vé hoặc email không khớp'),
+    409: err('Đơn vé không đủ điều kiện hủy theo chính sách hoặc đã hủy/soát vé'),
+    422: err('Dữ liệu hủy vé không hợp lệ'),
+    429: err('Vượt quá giới hạn yêu cầu'),
   },
 });
 
