@@ -6,6 +6,13 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from './AuthContext';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';
 
+// Only same-app paths that pages set on purpose; never an external URL.
+const RETURN_PATHS = new Set(['/admin', '/staff/check-in']);
+function returnPath(state) {
+  if (RETURN_PATHS.has(state?.returnTo)) return state.returnTo;
+  return state?.returnToAdmin ? '/admin' : '/';
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -17,7 +24,7 @@ export function LoginPage() {
   async function submit(values) {
     try {
       await signIn(values);
-      navigate(state?.returnToAdmin ? '/admin' : '/', { replace: true });
+      navigate(returnPath(state), { replace: true });
     } catch (error) {
       setError('root', { message: error.message });
     }
