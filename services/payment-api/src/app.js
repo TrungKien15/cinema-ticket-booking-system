@@ -5,13 +5,28 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
-import { createPaymentAttemptSchema, createPaymentIntentSchema, paymentAttemptParamsSchema, PAYMENT_SERVICE_TOKEN } from '@cinema/shared';
+import {
+  createPaymentAttemptSchema,
+  createPaymentIntentSchema,
+  createPaymentRefundSchema,
+  paymentAttemptParamsSchema,
+  paymentRefundParamsSchema,
+  PAYMENT_SERVICE_TOKEN,
+} from '@cinema/shared';
 import { loadServiceTokenPublicKey, readServiceTokenScopes } from './auth/service-token.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
-import { API_BASE_PATH, CREATE_INTENT_PATH, INTERNAL_API_KEY_HEADER, PAYMENT_ATTEMPTS_PATH, openApiDocument } from './openapi.js';
+import {
+  API_BASE_PATH,
+  CREATE_INTENT_PATH,
+  INTERNAL_API_KEY_HEADER,
+  PAYMENT_ATTEMPTS_PATH,
+  PAYMENT_REFUNDS_PATH,
+  openApiDocument,
+} from './openapi.js';
 import { createPaymentAttempt } from './payments/attempt.js';
 import { createPaymentIntent } from './payments/intent.js';
+import { createPaymentRefund } from './payments/refund.js';
 
 const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
 const hash = (value) => createHash('sha256').update(value).digest();
@@ -110,6 +125,30 @@ async function handleCreateAttempt(req, res) {
   res.status(result.created ? 201 : 200).json({ success: true, data: result.data });
 }
 
+const refundErrors = {
+  PAYMENT_INTENT_NOT_FOUND: [404, 'Không tìm thấy phiên thanh toán'],
+  PAYMENT_ALREADY_REFUNDED: [409, 'Giao dịch này đã được hoàn tiền trước đó'],
+  PAYMENT_NOT_REFUNDABLE: [409, 'Chỉ có thể hoàn tiền cho giao dịch đã thanh toán thành công'],
+  REFUND_AMOUNT_EXCEEDS_PAYMENT: [409, 'Số tiền hoàn vượt quá số tiền đã thanh toán'],
+  REFUND_REQUEST_CONFLICT: [409, 'Mã yêu cầu hoàn tiền đã được sử dụng với thông tin khác'],
+};
+
+async function handleCreateRefund(req, res) {
+  const params = paymentRefundParamsSchema.safeParse(req.params);
+  const body = createPaymentRefundSchema.safeParse(req.body);
+  if (!params.success || !body.success) {
+    return sendError(res, 422, 'VALIDATION_ERROR', 'Thông tin yêu cầu hoàn tiền không hợp lệ');
+  }
+
+  const result = await createPaymentRefund(params.data.transactionCode, body.data);
+  if (result.error) {
+    const [status, message] = refundErrors[result.error];
+    return sendError(res, status, result.error, message);
+  }
+
+  res.status(result.created ? 201 : 200).json({ success: true, data: result.data });
+}
+
 const requestErrors = new Map([
   ['entity.parse.failed', [400, 'INVALID_JSON', 'Nội dung JSON không hợp lệ']],
   ['request.size.invalid', [400, 'INVALID_REQUEST', 'Kích thước yêu cầu không hợp lệ']],
@@ -162,6 +201,11 @@ export function createApp({ serviceTokenPublicKey = env.PAYMENT_SERVICE_TOKEN_PU
     [API_BASE_PATH + PAYMENT_ATTEMPTS_PATH, PAYMENT_ATTEMPTS_PATH],
     ...protectPaymentRoute(publicKey, PAYMENT_SERVICE_TOKEN.CREATE_ATTEMPT),
     handleCreateAttempt,
+  );
+  app.post(
+    [API_BASE_PATH + PAYMENT_REFUNDS_PATH, PAYMENT_REFUNDS_PATH],
+    ...protectPaymentRoute(publicKey, PAYMENT_SERVICE_TOKEN.CREATE_REFUND),
+    handleCreateRefund,
   );
 
   app.use((_req, res) => sendError(res, 404, 'NOT_FOUND', 'Tài nguyên không tồn tại'));

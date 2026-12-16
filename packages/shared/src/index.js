@@ -5,6 +5,7 @@ export * from './schemas/auth.js';
 export * from './schemas/catalog.js';
 export * from './schemas/booking-hold.js';
 export * from './schemas/booking-checkout.js';
+export * from './schemas/booking-cancel.js';
 export * from './schemas/payment.js';
 export * from './schemas/booking-lookup.js';
 export * from './schemas/ticket-email.js';

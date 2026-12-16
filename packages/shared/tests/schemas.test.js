@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   bookingPaySchema,
+  cancelBookingByCodeSchema,
+  cancelBookingSchema,
   changePasswordSchema,
   checkoutBookingSchema,
   cinemaCreateSchema,
+  createPaymentRefundSchema,
   movieQuerySchema,
   paginationSchema,
   registerSchema,
+  sendCancellationSchema,
   showtimeQuerySchema,
   verifyEmailSchema,
 } from '../src/index.js';
@@ -87,5 +91,86 @@ describe('Shared Schemas', () => {
       outcome: 'succeeded',
     });
     expect(() => bookingPaySchema.parse({ method: 'crypto' })).toThrow();
+  });
+
+  it('validates refund, booking cancellation, and cancellation email schemas (N3.1)', () => {
+    expect(
+      createPaymentRefundSchema.parse({
+        refundRequestId: '11111111-1111-4111-8111-111111111111',
+        amountVnd: 95_000,
+        reason: 'Khách hủy vé trước 24 giờ',
+      })
+    ).toEqual({
+      refundRequestId: '11111111-1111-4111-8111-111111111111',
+      amountVnd: 95_000,
+      reason: 'Khách hủy vé trước 24 giờ',
+    });
+    expect(() =>
+      createPaymentRefundSchema.parse({
+        refundRequestId: 'invalid-uuid',
+        amountVnd: 0,
+      })
+    ).toThrow();
+    expect(() =>
+      createPaymentRefundSchema.parse({
+        refundRequestId: '11111111-1111-4111-8111-111111111111',
+        amountVnd: 50_000,
+        extraField: true,
+      })
+    ).toThrow();
+
+    expect(cancelBookingSchema.parse({})).toEqual({});
+    expect(() => cancelBookingSchema.parse({ reason: '   ' })).toThrow();
+
+    expect(
+      cancelBookingByCodeSchema.parse({
+        bookingCode: ' CIN202601 ',
+        customerEmail: 'guest@cinema.vn',
+      })
+    ).toEqual({
+      bookingCode: 'CIN202601',
+      customerEmail: 'guest@cinema.vn',
+    });
+    expect(() =>
+      cancelBookingByCodeSchema.parse({
+        bookingCode: 'CIN202601',
+        customerEmail: 'not-an-email',
+      })
+    ).toThrow();
+
+    expect(() =>
+      sendCancellationSchema.parse({
+        bookingId: 'b0000000-0000-4000-8000-000000000042',
+        bookingCode: 'CIN202601',
+        recipientEmail: 'guest@cinema.vn',
+        customerName: 'Nguyễn Văn A',
+        cinemaName: 'CinemaHub Nguyễn Văn Cừ',
+        movieTitle: 'Mai',
+        roomName: 'Phòng 01',
+        showtimeStartsAt: '2026-12-20T12:30:00.000Z',
+        seatCodes: ['A1', 'A2'],
+        totalAmountVnd: 190_000,
+        refundAmountVnd: 95_000,
+        refundPercentage: 50,
+        cancelledAt: '2026-12-19T12:30:00.000Z',
+        reason: 'Đổi lịch',
+      })
+    ).not.toThrow();
+    expect(() =>
+      sendCancellationSchema.parse({
+        bookingId: 'b0000000-0000-4000-8000-000000000042',
+        bookingCode: 'CIN202601',
+        recipientEmail: 'guest@cinema.vn',
+        cinemaName: 'CinemaHub',
+        movieTitle: 'Mai',
+        roomName: 'Phòng 01',
+        showtimeStartsAt: '2026-12-20T12:30:00.000Z',
+        seatCodes: [],
+        totalAmountVnd: 190_000,
+        refundAmountVnd: 95_000,
+        refundPercentage: 150,
+        cancelledAt: '2026-12-19T12:30:00.000Z',
+      })
+    ).toThrow();
   });
 });
