@@ -8,4 +8,4 @@ COPY services/payment-api ./services/payment-api
 RUN npm ci --workspace=@cinema/payment-api --workspace=@cinema/shared
 
 EXPOSE 4002
-CMD ["npm", "run", "dev", "--workspace=@cinema/payment-api"]
+CMD ["npm", "run", "start", "--workspace=@cinema/payment-api"]

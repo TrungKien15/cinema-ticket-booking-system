@@ -38,6 +38,7 @@ services:
       dockerfile: services/api/Dockerfile
     container_name: cinema_api
     restart: unless-stopped
+    command: ["sh", "-c", "npm run migrate:latest --workspace=@cinema/api && npm run start --workspace=@cinema/api"]
     environment:
       NODE_ENV: production
       PORT: 4001
@@ -83,6 +84,7 @@ services:
       dockerfile: services/notification-api/Dockerfile
     container_name: cinema_notification_api
     restart: unless-stopped
+    command: ["sh", "-c", "npm run migrate:latest --workspace=@cinema/notification-api && npm run start --workspace=@cinema/notification-api"]
     environment:
       NODE_ENV: production
       PORT: 4003
@@ -104,6 +106,9 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:4001/api/v1}
+        VITE_CORE_API_URL: ${VITE_CORE_API_URL:-http://localhost:4001/api/v1}
     container_name: cinema_web
     restart: unless-stopped
     ports:
