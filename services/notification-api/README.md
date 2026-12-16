@@ -21,3 +21,15 @@ và ghi log để theo dõi.
 
 Để kiểm tra local, khởi động Mailpit bằng `docker compose up -d mailpit` và xem
 thư thử tại [Mailpit](http://localhost:8025).
+
+## Gửi email xác thực tài khoản
+
+Khi đăng ký thành công, Core API gọi `POST /api/v1/notifications/verify-email` với
+header `X-Internal-Api-Key` và payload `{ email, fullName, verifyUrl }`. Core phát
+hành token dùng một lần, lưu bản băm và kiểm tra hạn dùng 24 giờ.
+
+Notification API gửi email tiếng Việt qua SMTP. Đặt cùng `CLIENT_URL` cho Core và
+Notification API. Mặc định khi chạy Node local là `http://localhost:5173`, còn
+Docker Compose dùng `http://localhost:3000`. Email mở trang
+`/verify-email?token=…` trên frontend. Khi khách xác nhận, frontend gọi
+`POST /api/v1/auth/verify-email` của Core với payload `{ token }`.
