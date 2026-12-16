@@ -1,21 +1,21 @@
 import { useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, CheckCircle2, Film, Home, Mail, Search } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { CheckCircle2, Ticket } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { formatCurrencyVND } from '@/lib/utils';
-import { clearPersistedBookingState } from '../context/bookingReducer';
-import { getConfirmationStorageKey } from '../payment/paymentConfig';
+import { bookingLookupErrorMessage, lookupBookingTicket } from '../../../api/bookingLookupApi.js';
+import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert.jsx';
+import { Card } from '../../../components/ui/card.jsx';
+import { Skeleton } from '../../../components/ui/skeleton.jsx';
+import { clearPersistedBookingState } from '../context/bookingReducer.js';
+import { getConfirmationStorageKey } from '../payment/paymentConfig.js';
+import { TicketCard } from './TicketCard.jsx';
+import { normalizeConfirmationTicket } from './ticketQrUtils.js';
 
-function readConfirmationSnapshot(bookingCode, routerState) {
-  if (routerState?.booking) {
-    return routerState.booking;
-  }
+function readPersistedConfirmation(bookingCode) {
   if (!bookingCode || typeof window === 'undefined' || !window.sessionStorage) {
     return null;
   }
+
   try {
     const raw = window.sessionStorage.getItem(getConfirmationStorageKey(bookingCode));
     return raw ? JSON.parse(raw) : null;
@@ -25,78 +25,120 @@ function readConfirmationSnapshot(bookingCode, routerState) {
 }
 
 export function ConfirmationPage() {
-  const { bookingCode } = useParams();
+  const { bookingCode = '' } = useParams();
   const location = useLocation();
 
-  const snapshot = useMemo(
-    () => readConfirmationSnapshot(bookingCode, location.state),
-    [bookingCode, location.state]
+  const localSnapshot = useMemo(
+    () => location.state?.booking || readPersistedConfirmation(bookingCode),
+    [bookingCode, location.state],
   );
 
-  useEffect(() => {
-    if (snapshot?.showtimeId) {
-      clearPersistedBookingState(snapshot.showtimeId);
-    }
-  }, [snapshot]);
+  const shouldLookup = !localSnapshot && Boolean(bookingCode);
+  const {
+    data: lookedUpTicket,
+    isLoading,
+    error,
+  } = useQuery({
+    queryKey: ['confirmation-ticket', bookingCode],
+    queryFn: () => lookupBookingTicket({ bookingCode }),
+    enabled: shouldLookup,
+    retry: false,
+    staleTime: 60 * 1000,
+  });
 
-  const seatLabels = Array.isArray(snapshot?.seats)
-    ? snapshot.seats.map((s) => (typeof s === 'string' ? s : s.seatCode)).join(', ')
-    : '';
+  const ticket = useMemo(() => {
+    const source = localSnapshot || lookedUpTicket || null;
+    if (!source) {
+      return bookingCode ? normalizeConfirmationTicket({ bookingCode }, bookingCode) : null;
+    }
+    return normalizeConfirmationTicket(source, bookingCode);
+  }, [bookingCode, localSnapshot, lookedUpTicket]);
+
+  useEffect(() => {
+    if (ticket?.showtimeId) {
+      clearPersistedBookingState(ticket.showtimeId);
+    }
+  }, [ticket?.showtimeId]);
 
   return (
-    <Card className="mx-auto max-w-2xl">
-      <CardHeader className="space-y-2 border-b border-slate-100 pb-4">
-        <div className="flex items-center gap-2 text-emerald-700">
-          <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-          <Badge variant="secondary">Đã xác nhận thanh toán</Badge>
-        </div>
-        <CardTitle className="text-xl sm:text-2xl">Đặt vé thành công!</CardTitle>
-        <p className="text-sm text-slate-600">
-          Mã đặt chỗ của bạn là{' '}
-          <strong className="font-mono text-indigo-700">{bookingCode}</strong>. Giao diện vé điện tử
-          &amp; mã QR chi tiết sẽ được hoàn thiện đầy đủ ở Ng3.3.
-        </p>
-      </CardHeader>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+      {isLoading ? (
+        <Card className="space-y-4 p-6">
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-4 w-80" />
+          <Skeleton className="h-64 w-full" />
+        </Card>
+      ) : null}
 
-      {snapshot && (
-        <CardContent className="space-y-3 pt-4 text-sm">
-          {snapshot.movieTitle && (
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-slate-600">Phim</span>
-              <span className="text-right font-semibold text-slate-900">{snapshot.movieTitle}</span>
-            </div>
-          )}
-          {seatLabels && (
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-slate-600">Ghế đã đặt</span>
-              <span className="text-right font-semibold text-slate-900">{seatLabels}</span>
-            </div>
-          )}
-          {Number(snapshot.grandTotal) > 0 && (
-            <>
-              <Separator />
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900">Tổng đã thanh toán</span>
-                <span className="text-lg font-bold text-indigo-700">
-                  {formatCurrencyVND(snapshot.grandTotal)}
-                </span>
-              </div>
-            </>
-          )}
-        </CardContent>
-      )}
+      {shouldLookup && error && !isLoading ? (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
+          <AlertTitle>Không thể tải thông tin vé điện tử</AlertTitle>
+          <AlertDescription>{bookingLookupErrorMessage(error)}</AlertDescription>
+        </Alert>
+      ) : null}
 
-      <CardFooter className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-        <Link to={`/lookup?code=${encodeURIComponent(bookingCode || '')}`}>
-          <Button variant="outline">
-            <Ticket className="h-4 w-4" aria-hidden="true" />
-            <span>Tra cứu vé</span>
-          </Button>
+      {!isLoading && (!shouldLookup || !error) && ticket ? (
+        <>
+          <div className="flex flex-col items-center gap-2 text-center print:hidden">
+            <CheckCircle2 className="h-12 w-12 text-emerald-600" aria-hidden="true" />
+            <h1 className="text-2xl font-bold text-slate-900">Đặt vé thành công!</h1>
+            <p className="max-w-xl text-sm text-slate-600">
+              Vé điện tử của bạn đã sẵn sàng. Vui lòng xuất trình mã QR bên dưới tại quầy soát vé
+              hoặc lưu mã đặt chỗ để tra cứu khi cần.
+            </p>
+          </div>
+
+          {ticket.showtimeCancelled ? (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertTitle>Suất chiếu đã bị hủy</AlertTitle>
+              <AlertDescription>
+                Rạp đã thông báo hủy suất chiếu này. Vui lòng liên hệ bộ phận hỗ trợ hoặc tra cứu
+                vé để kiểm tra trạng thái hoàn tiền.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {ticket.customerInfo?.email ? (
+            <div className="flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 print:hidden">
+              <Mail className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <span>
+                Bản sao vé điện tử đã được gửi tới email{' '}
+                <strong className="font-semibold">{ticket.customerInfo.email}</strong>.
+              </span>
+            </div>
+          ) : null}
+
+          <TicketCard ticket={ticket} />
+        </>
+      ) : null}
+
+      <div className="flex flex-wrap justify-center gap-3 print:hidden">
+        <Link
+          to="/lookup"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 shadow-xs transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          <Search className="h-4 w-4" aria-hidden="true" />
+          Tra cứu vé
         </Link>
-        <Link to="/">
-          <Button>Về trang chủ</Button>
+
+        <Link
+          to="/movies"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 shadow-xs transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          <Film className="h-4 w-4" aria-hidden="true" />
+          Đặt vé phim khác
         </Link>
-      </CardFooter>
-    </Card>
+
+        <Link
+          to="/"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          <Home className="h-4 w-4" aria-hidden="true" />
+          Về trang chủ
+        </Link>
+      </div>
+    </div>
   );
 }
