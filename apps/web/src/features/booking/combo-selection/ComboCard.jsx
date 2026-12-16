@@ -31,7 +31,10 @@ export function ComboCard({
             <img
               src={combo.imageUrl}
               alt={combo.name}
+              width={80}
+              height={80}
               loading="lazy"
+              decoding="async"
               className="h-20 w-20 shrink-0 rounded-xl border border-slate-200 object-cover"
             />
           ) : (

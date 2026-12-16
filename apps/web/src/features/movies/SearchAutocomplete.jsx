@@ -242,6 +242,8 @@ export function SearchAutocomplete({
                         alt=""
                         width={36}
                         height={54}
+                        loading="lazy"
+                        decoding="async"
                         className="h-12 w-8 shrink-0 rounded object-cover bg-slate-200"
                       />
                       <div className="min-w-0 flex-1 space-y-0.5">

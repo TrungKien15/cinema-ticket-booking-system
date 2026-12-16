@@ -45,6 +45,9 @@ export function QRCodeDisplay({ ticket }) {
           <img
             src={ticket.qrImageUrl}
             alt={`Mã QR vé điện tử cho mã đặt chỗ ${ticket.bookingCode}`}
+            width={176}
+            height={176}
+            decoding="async"
             className="h-44 w-44 object-contain"
           />
         ) : (
