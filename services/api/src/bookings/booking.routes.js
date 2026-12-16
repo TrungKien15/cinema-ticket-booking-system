@@ -22,6 +22,7 @@ export function createBookingTransactionRouter({ enableRateLimit = true } = {}) 
 
   router.post(
     '/',
+    noStore,
     writeLimiter,
     optionalAuthenticate,
     validateBody(checkoutBookingSchema),
@@ -80,6 +81,7 @@ export function createBookingTransactionRouter({ enableRateLimit = true } = {}) 
 
   router.post(
     '/:bookingId/pay',
+    noStore,
     writeLimiter,
     optionalAuthenticate,
     validateBody(bookingPaySchema),
