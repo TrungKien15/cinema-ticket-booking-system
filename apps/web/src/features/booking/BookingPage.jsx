@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { Suspense, lazy, useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Calendar, Clock, MapPin, Timer } from 'lucide-react';
@@ -14,15 +14,38 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useCountdown } from '@/hooks/useCountdown';
 import { cn, formatDateVN, formatTimeVN } from '@/lib/utils';
 import { BookingNavigationGuard } from './BookingNavigationGuard';
 import { BookingProvider } from './context/BookingProvider';
 import { useBooking } from './context/bookingContext';
-import { CheckoutStep } from './checkout/CheckoutStep';
-import { ComboSelectionStep } from './combo-selection/ComboSelectionStep';
-import { PaymentStep } from './payment/PaymentStep';
 import { SeatSelectionStep } from './seat-selection/SeatSelectionStep';
+
+const LazyComboSelectionStep = lazy(() =>
+  import('./combo-selection/ComboSelectionStep').then((m) => ({
+    default: m.ComboSelectionStep,
+  })),
+);
+const LazyCheckoutStep = lazy(() =>
+  import('./checkout/CheckoutStep').then((m) => ({
+    default: m.CheckoutStep,
+  })),
+);
+const LazyPaymentStep = lazy(() =>
+  import('./payment/PaymentStep').then((m) => ({
+    default: m.PaymentStep,
+  })),
+);
+
+function BookingStepFallback() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-8 w-64" />
+      <Skeleton className="h-56 w-full" />
+    </div>
+  );
+}
 
 const BOOKING_STEPS = [
   { id: 1, label: 'Chọn ghế' },
@@ -192,16 +215,20 @@ function BookingFlowContent() {
         />
       )}
 
-      {state.currentStep === 2 && <ComboSelectionStep />}
+      {state.currentStep >= 2 && (
+        <Suspense fallback={<BookingStepFallback />}>
+          {state.currentStep === 2 && <LazyComboSelectionStep />}
 
-      {state.currentStep === 3 && <CheckoutStep onHoldExpired={handleHoldExpire} />}
+          {state.currentStep === 3 && <LazyCheckoutStep onHoldExpired={handleHoldExpire} />}
 
-      {state.currentStep >= 4 && (
-        <PaymentStep
-          showtime={showtime}
-          onHoldExpired={handleHoldExpire}
-          onCancelSession={handleConfirmLeave}
-        />
+          {state.currentStep >= 4 && (
+            <LazyPaymentStep
+              showtime={showtime}
+              onHoldExpired={handleHoldExpire}
+              onCancelSession={handleConfirmLeave}
+            />
+          )}
+        </Suspense>
       )}
     </div>
   );

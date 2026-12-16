@@ -3,16 +3,7 @@ import { RootLayout } from '@/components/layout/RootLayout';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { HomePage } from '@/features/home/HomePage';
 import { homeLoader } from '@/features/home/homeLoader';
-import { moviesLoader } from '@/features/movies/moviesLoader';
-import { movieDetailLoader } from '@/features/movies/movieDetailLoader';
-import { bookingLoader } from '@/features/booking/bookingLoader';
-import {
-  BookingRoute,
-  MovieDetailRoute,
-  MoviesRoute,
-  NotFoundRoute,
-  RouteFallback,
-} from './RouteElements';
+import { RouteFallback } from './RouteElements';
 
 export const router = createBrowserRouter([
   {
@@ -41,13 +32,23 @@ export const router = createBrowserRouter([
       },
       {
         path: 'movies',
-        element: <MoviesRoute />,
-        loader: moviesLoader,
+        lazy: async () => {
+          const [{ MoviesPage }, { moviesLoader }] = await Promise.all([
+            import('@/features/movies/MoviesPage'),
+            import('@/features/movies/moviesLoader'),
+          ]);
+          return { Component: MoviesPage, loader: moviesLoader };
+        },
       },
       {
         path: 'movies/:movieId',
-        element: <MovieDetailRoute />,
-        loader: movieDetailLoader,
+        lazy: async () => {
+          const [{ MovieDetailPage }, { movieDetailLoader }] = await Promise.all([
+            import('@/features/movies/MovieDetailPage'),
+            import('@/features/movies/movieDetailLoader'),
+          ]);
+          return { Component: MovieDetailPage, loader: movieDetailLoader };
+        },
       },
       {
         path: 'booking/payment-return',
@@ -65,8 +66,13 @@ export const router = createBrowserRouter([
       },
       {
         path: 'booking/:showtimeId',
-        element: <BookingRoute />,
-        loader: bookingLoader,
+        lazy: async () => {
+          const [{ BookingPage }, { bookingLoader }] = await Promise.all([
+            import('@/features/booking/BookingPage'),
+            import('@/features/booking/bookingLoader'),
+          ]);
+          return { Component: BookingPage, loader: bookingLoader };
+        },
       },
       {
         path: 'lookup',
@@ -86,7 +92,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '*',
-        element: <NotFoundRoute />,
+        lazy: async () => ({ Component: (await import('@/features/error/NotFoundPage')).NotFoundPage }),
       },
     ],
   },
