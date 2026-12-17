@@ -299,4 +299,17 @@ describe('SeatMap Component (Ng2.1 & Ng2.4)', () => {
     expect(screen.getByText('Chưa chọn ghế')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tiếp tục chọn bắp nước' })).toBeDisabled();
   });
+
+  it('renders room EXIT/entrance markers and price tooltip for selectable seats', () => {
+    render(<SeatMap seats={sampleSeats} />);
+
+    expect(screen.getAllByText('Lối thoát hiểm (EXIT)').length).toBe(2);
+    expect(screen.getByText('Cửa vào / Lối ra')).toBeInTheDocument();
+
+    const seatA1 = screen.getByRole('button', { name: /Ghế A1, Ghế thường/i });
+    expect(seatA1).toHaveAttribute(
+      'data-tooltip',
+      expect.stringMatching(/A1 · Ghế thường · 95\.000/)
+    );
+  });
 });

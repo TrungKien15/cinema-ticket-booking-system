@@ -100,4 +100,22 @@ describe('MoviesPage & MovieDetailPage (Ng1.3)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đặt lại bộ lọc' }));
     expect(await screen.findByRole('heading', { name: 'CinemaHub Nguyễn Văn Cừ' })).toBeInTheDocument();
   });
+
+  it('filters showtimes using horizontal date chips on MovieDetailPage', async () => {
+    renderWithRouter(<MovieDetailPage />, '/movies/mov-001', '/movies/:movieId');
+    await screen.findByRole('heading', { name: 'CinemaHub Nguyễn Văn Cừ' });
+
+    const dateGroup = screen.getByRole('group', { name: 'Ngày chiếu' });
+    const chipButtons = dateGroup.querySelectorAll('button');
+    expect(chipButtons.length).toBeGreaterThan(1);
+
+    fireEvent.click(chipButtons[1]);
+    expect(chipButtons[1]).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tất cả ngày' }));
+    expect(screen.getByRole('button', { name: 'Tất cả ngày' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
 });

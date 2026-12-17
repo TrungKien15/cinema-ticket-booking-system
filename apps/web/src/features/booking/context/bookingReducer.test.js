@@ -279,4 +279,27 @@ describe('bookingReducer (Ng2.2)', () => {
     state = bookingReducer(state, { type: BOOKING_ACTIONS.PREV_STEP });
     expect(state.currentStep).toBe(3);
   });
+
+  it('clears all selected seats, sync notices, and stale payment fields on CLEAR_SEATS', () => {
+    let state = createInitialBookingState('showtime-1');
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.SELECT_SEAT, payload: SEAT_A1 });
+    state = bookingReducer(state, {
+      type: BOOKING_ACTIONS.SELECT_SEAT,
+      payload: { ...SEAT_A1, id: 'seat-e1', rowLabel: 'E', seatCode: 'E1', seatType: 'vip', priceVnd: 120000 },
+    });
+    state = bookingReducer(state, {
+      type: BOOKING_ACTIONS.SET_PAYMENT_INTENT,
+      payload: {
+        transactionCode: 'pay-tx-clear',
+        paymentAttemptId: 'attempt-clear',
+        paymentExpiresAt: '2026-12-10T10:15:00.000Z',
+      },
+    });
+
+    state = bookingReducer(state, { type: BOOKING_ACTIONS.CLEAR_SEATS });
+    expect(state.selectedSeats).toEqual([]);
+    expect(state.lastSyncRemovedCodes).toEqual([]);
+    expect(state.transactionCode).toBeNull();
+    expect(state.paymentAttemptId).toBeNull();
+  });
 });

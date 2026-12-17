@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import * as bookingApi from '@/api/bookingApi';
 import mockSeatsData from '@/api/__mocks__/seats.json';
+import { AuthContext } from '@/features/auth/AuthContext';
 import { BookingPage } from './BookingPage';
 import { getBookingStorageKey } from './context/bookingReducer';
 
@@ -13,6 +14,7 @@ vi.mock('@/api/bookingApi', async (importOriginal) => {
     ...actual,
     __actualUseHoldSeats: actual.useHoldSeats,
     useHoldSeats: vi.fn((...args) => actual.useHoldSeats(...args)),
+    releaseSeats: vi.fn((...args) => actual.releaseSeats(...args)),
   };
 });
 
@@ -237,5 +239,96 @@ describe('BookingPage Flux & Ng2.2 Flows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại chọn bắp nước' }));
     expect(await screen.findByText(/Bước 2: Chọn combo bắp nước/i)).toBeInTheDocument();
     expect(await screen.findByTestId('combo-qty-combo-solo')).toHaveTextContent('1');
+  });
+
+  it('clears all seats via "Xóa tất cả ghế", releases active holdToken, and updates stepper/title/beforeunload', async () => {
+    const mutateSpy = vi.fn().mockResolvedValue({
+      holdToken: 'tok-auth-1',
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      heldSeatIds: ['A1'],
+    });
+    bookingApi.useHoldSeats.mockReturnValue({
+      isPending: false,
+      mutateAsync: mutateSpy,
+    });
+
+    const originalTitle = document.title;
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/booking/:showtimeId',
+          element: <BookingPage />,
+        },
+      ],
+      { initialEntries: [`/booking/${SHOWTIME_ID}`] }
+    );
+
+    const { unmount } = render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider
+          value={{
+            status: 'authenticated',
+            isAuthenticated: true,
+            accessToken: 'jwt-member-token',
+          }}
+        >
+          <RouterProvider router={router} />
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    );
+
+    const seatA1 = await screen.findByRole('button', { name: /Ghế A1, Ghế thường/i });
+    const seatA3 = screen.getByRole('button', { name: /Ghế A3, Ghế thường/i });
+    fireEvent.click(seatA1);
+    fireEvent.click(seatA3);
+
+    // Clear lone seat selection quickly in one click
+    expect(screen.getByText('Quy tắc chọn ghế')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa tất cả ghế' }));
+    expect(screen.getByText('0 ghế')).toBeInTheDocument();
+    expect(screen.queryByText('Quy tắc chọn ghế')).not.toBeInTheDocument();
+
+    // Select A1 and advance Step 1 -> Step 2 (for Step 1 hold + accessToken check)
+    fireEvent.click(screen.getByRole('button', { name: /Ghế A1, Ghế thường/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục chọn bắp nước' }));
+
+    await waitFor(() => {
+      expect(mutateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          showtimeId: SHOWTIME_ID,
+          accessToken: 'jwt-member-token',
+        })
+      );
+    });
+
+    expect(await screen.findByText(/Bước 2: Chọn combo bắp nước/i)).toBeInTheDocument();
+
+    // Connected stepper marks Step 1 connector as completed & document.title includes countdown
+    const connectors = document.querySelectorAll('[data-step-connector]');
+    expect(connectors[0]).toHaveAttribute('data-step-connector', 'completed');
+    expect(document.title).toMatch(/^\(\d{2}:\d{2}\)\s+Bắp nước/);
+
+    // External unload triggers beforeunload preventDefault while holding seats
+    const unloadEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unloadEvent);
+    expect(unloadEvent.defaultPrevented).toBe(true);
+
+    // Back to Step 1 and clear all seats -> releases holdToken on server
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại chọn ghế' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xóa tất cả ghế' }));
+
+    await waitFor(() => {
+      expect(bookingApi.releaseSeats).toHaveBeenCalledWith({
+        showtimeId: SHOWTIME_ID,
+        holdToken: 'tok-auth-1',
+      });
+    });
+
+    unmount();
+    expect(document.title).toBe(originalTitle);
   });
 });
