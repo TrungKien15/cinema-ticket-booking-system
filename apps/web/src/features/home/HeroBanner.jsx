@@ -96,6 +96,8 @@ export function HeroBanner({ featuredMovies = [] }) {
               width={400}
               height={600}
               loading="eager"
+              fetchPriority="high"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           </div>

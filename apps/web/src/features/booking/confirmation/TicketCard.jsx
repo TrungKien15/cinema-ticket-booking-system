@@ -68,33 +68,35 @@ export function TicketCard({ ticket }) {
               ) : null}
             </div>
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left sm:text-right">
-              <p className="text-xs font-medium text-slate-500">Mã đặt chỗ</p>
-              <div className="mt-0.5 flex items-center gap-2">
-                <strong className="font-mono text-lg font-bold tracking-wider text-slate-900">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+              <div>
+                <p className="text-[11px] font-medium tracking-wide text-slate-500 uppercase">
+                  Mã đặt chỗ
+                </p>
+                <strong className="mt-0.5 block font-mono text-lg font-bold tracking-wider text-slate-900">
                   {ticket.bookingCode}
                 </strong>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleCopyCode}
-                  aria-label={copied ? 'Đã sao chép mã đặt chỗ' : 'Sao chép mã đặt chỗ'}
-                  className="h-7 px-2 text-xs text-slate-700 hover:text-slate-900 print:hidden"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="mr-1 h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                      Đã sao chép
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                      Sao chép
-                    </>
-                  )}
-                </Button>
               </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyCode}
+                aria-label={copied ? 'Đã sao chép mã đặt chỗ' : 'Sao chép mã đặt chỗ'}
+                className="h-8 shrink-0 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-100 hover:text-slate-900 print:hidden"
+              >
+                {copied ? (
+                  <>
+                    <Check className="mr-1 h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                    Đã sao chép
+                  </>
+                ) : (
+                  <>
+                    <Copy className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                    Sao chép
+                  </>
+                )}
+              </Button>
             </div>
           </div>
 

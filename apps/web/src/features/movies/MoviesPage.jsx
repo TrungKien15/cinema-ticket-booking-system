@@ -173,6 +173,7 @@ export function MoviesPage() {
                       width={400}
                       height={600}
                       loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                     />
                   </Link>

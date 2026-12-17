@@ -20,6 +20,7 @@ export function MovieCard({ movie }) {
           width={400}
           height={600}
           loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
         <div className="absolute left-3 top-3 flex items-center gap-1.5">
