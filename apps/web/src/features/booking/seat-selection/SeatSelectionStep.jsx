@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, X } from 'lucide-react';
 import { MAX_SEATS_PER_BOOKING } from '@cinema/shared';
-import { isHoldExpiredError, useHoldSeats } from '@/api/bookingApi';
+import { isHoldExpiredError, releaseSeats, useHoldSeats } from '@/api/bookingApi';
 import { useShowtimeSeats } from '@/api/showtimeApi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { AuthContext } from '@/features/auth/AuthContext';
 import { BOOKING_ACTIONS } from '../context/bookingActions';
 import { useBooking } from '../context/bookingContext';
 import { SeatMap } from './SeatMap';
@@ -16,6 +17,10 @@ const SEAT_POLL_INTERVAL_MS = 10_000;
 export function SeatSelectionStep({ showtime, showtimeLoading, onHoldExpired }) {
   const queryClient = useQueryClient();
   const { state, dispatch, selectedSeatIds, seatTotal } = useBooking();
+  const auth = useContext(AuthContext) || {
+    isAuthenticated: false,
+    accessToken: null,
+  };
   const [holdError, setHoldError] = useState(null);
   const [maxSeatsNotice, setMaxSeatsNotice] = useState(false);
 
@@ -64,6 +69,29 @@ export function SeatSelectionStep({ showtime, showtimeLoading, onHoldExpired }) 
     dispatch({ type: BOOKING_ACTIONS.CLEAR_SYNC_NOTICE });
   };
 
+  const handleClearSeats = () => {
+    setHoldError(null);
+    setMaxSeatsNotice(false);
+    dispatch({ type: BOOKING_ACTIONS.CLEAR_SEATS });
+
+    if (state.holdToken) {
+      const tokenToRelease = state.holdToken;
+      dispatch({ type: BOOKING_ACTIONS.CLEAR_HOLD });
+      releaseSeats({
+        showtimeId: state.showtimeId,
+        holdToken: tokenToRelease,
+      })
+        .catch(() => {})
+        .finally(() => {
+          if (state.showtimeId) {
+            queryClient.invalidateQueries({
+              queryKey: ['showtime-seats', state.showtimeId],
+            });
+          }
+        });
+    }
+  };
+
   const handleContinue = async () => {
     if (state.selectedSeats.length === 0 || !loneValidation.valid) {
       return;
@@ -75,6 +103,7 @@ export function SeatSelectionStep({ showtime, showtimeLoading, onHoldExpired }) 
         showtimeId: state.showtimeId,
         seatIds: selectedSeatIds,
         holdToken: state.holdToken,
+        accessToken: auth.isAuthenticated ? auth.accessToken : null,
       });
 
       dispatch({
@@ -163,6 +192,7 @@ export function SeatSelectionStep({ showtime, showtimeLoading, onHoldExpired }) 
           loneValidation={loneValidation}
           holdError={holdError}
           isHolding={holdMutation.isPending}
+          onClearSeats={handleClearSeats}
           onContinue={handleContinue}
         />
       </div>

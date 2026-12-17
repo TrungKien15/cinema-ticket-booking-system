@@ -1,4 +1,4 @@
-import { AlertTriangle, Loader2, Ticket } from 'lucide-react';
+import { AlertTriangle, Loader2, Ticket, Trash2 } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +11,7 @@ export function SeatSummary({
   loneValidation = { valid: true, message: null },
   holdError = null,
   isHolding = false,
+  onClearSeats,
   onContinue,
 }) {
   const canContinue =
@@ -19,11 +20,25 @@ export function SeatSummary({
   return (
     <div className="lg:sticky lg:top-24 lg:self-start">
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <Ticket className="h-4 w-4 text-indigo-600" aria-hidden="true" />
             <span>Tóm tắt chọn ghế</span>
           </CardTitle>
+
+          {selectedSeats.length > 0 && onClearSeats && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isHolding}
+              onClick={onClearSeats}
+              className="h-8 px-2 text-xs text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+            >
+              <Trash2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              <span>Xóa tất cả ghế</span>
+            </Button>
+          )}
         </CardHeader>
 
         <CardContent className="space-y-3 text-sm">

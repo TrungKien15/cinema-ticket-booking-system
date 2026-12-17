@@ -105,6 +105,18 @@ export function bookingReducer(state, action) {
       };
     }
 
+    case BOOKING_ACTIONS.CLEAR_SEATS: {
+      if (state.selectedSeats.length === 0 && state.lastSyncRemovedCodes.length === 0) {
+        return state;
+      }
+      return {
+        ...state,
+        selectedSeats: [],
+        lastSyncRemovedCodes: [],
+        ...STALE_PAYMENT_RESET,
+      };
+    }
+
     case BOOKING_ACTIONS.SYNC_SEAT_STATUS: {
       const serverSeats = action.payload?.seats;
       if (!Array.isArray(serverSeats) || serverSeats.length === 0 || state.selectedSeats.length === 0) {
