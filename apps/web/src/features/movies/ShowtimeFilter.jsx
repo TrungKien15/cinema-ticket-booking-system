@@ -1,7 +1,7 @@
-import { RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Calendar, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
-import { formatDateVN } from '@/lib/utils';
+import { cn, formatDateVN } from '@/lib/utils';
 
 const FORMAT_OPTIONS = [
   { value: 'all', label: 'Tất cả định dạng' },
@@ -53,7 +53,54 @@ export function ShowtimeFilter({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
+      {/* Horizontal date chip bar */}
+      <div className="space-y-1.5">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+          <Calendar className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+          <span>Ngày chiếu</span>
+        </span>
+        <div
+          role="group"
+          aria-label="Ngày chiếu"
+          className="flex items-center gap-2 overflow-x-auto pb-1"
+        >
+          <button
+            type="button"
+            aria-pressed={date === 'all'}
+            onClick={() => onChange('date', 'all')}
+            className={cn(
+              'shrink-0 cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:text-sm',
+              date === 'all'
+                ? 'border-indigo-600 bg-indigo-600 text-white'
+                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+            )}
+          >
+            Tất cả ngày
+          </button>
+
+          {availableDates.map((d) => {
+            const isSelected = date === d;
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onChange('date', d)}
+                className={cn(
+                  'shrink-0 cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 sm:text-sm',
+                  isSelected
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                )}
+              >
+                {formatDateVN(d)}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="space-y-1.5">
           <label htmlFor="filter-cinema" className="block text-xs font-medium text-slate-700">
             Cụm rạp
@@ -67,24 +114,6 @@ export function ShowtimeFilter({
             {cinemas.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.city})
-              </option>
-            ))}
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="filter-date" className="block text-xs font-medium text-slate-700">
-            Ngày chiếu
-          </label>
-          <Select
-            id="filter-date"
-            value={date}
-            onChange={(e) => onChange('date', e.target.value)}
-          >
-            <option value="all">Tất cả ngày chiếu</option>
-            {availableDates.map((d) => (
-              <option key={d} value={d}>
-                {formatDateVN(d)}
               </option>
             ))}
           </Select>
