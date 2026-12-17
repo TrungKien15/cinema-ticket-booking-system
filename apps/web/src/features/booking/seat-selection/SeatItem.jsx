@@ -38,7 +38,9 @@ export function SeatItem({ seat, isSelected = false, onToggle }) {
         : 'trống';
 
   const typeLabel = SEAT_TYPE_LABELS[seat.seatType] || SEAT_TYPE_LABELS.standard;
-  const ariaLabel = `Ghế ${seat.seatCode}, ${typeLabel}, ${formatCurrencyVND(seat.priceVnd)}, ${statusText}`;
+  const formattedPrice = formatCurrencyVND(seat.priceVnd);
+  const ariaLabel = `Ghế ${seat.seatCode}, ${typeLabel}, ${formattedPrice}, ${statusText}`;
+  const tooltipText = !isDisabled ? `${seat.seatCode} · ${typeLabel} · ${formattedPrice}` : undefined;
 
   const visualStatus = isSold
     ? 'sold'
@@ -57,11 +59,13 @@ export function SeatItem({ seat, isSelected = false, onToggle }) {
       data-seat-code={seat.seatCode}
       data-seat-type={seat.seatType}
       data-seat-status={visualStatus}
+      data-tooltip={tooltipText}
       onClick={() => !isDisabled && onToggle?.(seat)}
       className={cn(
         'relative inline-flex h-9 shrink-0 items-center justify-center gap-0.5 rounded-t-lg rounded-b-sm border text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1',
         isCouple ? 'w-[4.75rem] sm:w-[5.25rem]' : 'w-9 sm:w-10',
-        !isDisabled && 'cursor-pointer',
+        !isDisabled &&
+          'cursor-pointer md:after:pointer-events-none md:after:absolute md:after:-top-9 md:after:left-1/2 md:after:z-20 md:after:-translate-x-1/2 md:after:whitespace-nowrap md:after:rounded-md md:after:bg-slate-900 md:after:px-2 md:after:py-1 md:after:text-[11px] md:after:font-medium md:after:text-white md:after:opacity-0 md:after:shadow-md md:after:transition-opacity md:after:content-[attr(data-tooltip)] md:hover:after:opacity-100 md:focus-visible:after:opacity-100',
         stateClass
       )}
     >
