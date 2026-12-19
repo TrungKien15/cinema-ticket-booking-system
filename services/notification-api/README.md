@@ -33,3 +33,18 @@ Notification API. Mặc định khi chạy Node local là `http://localhost:5173
 Docker Compose dùng `http://localhost:3000`. Email mở trang
 `/verify-email?token=…` trên frontend. Khi khách xác nhận, frontend gọi
 `POST /api/v1/auth/verify-email` của Core với payload `{ token }`.
+
+## Kiểm thử gửi hàng loạt Mailpit & toàn vẹn mã QR (Kh3.3)
+
+Để giả lập gửi hàng loạt vé qua SMTP vào Mailpit, đo độ trễ (render, SMTP, end-to-end)
+và kiểm tra tính toàn vẹn của ảnh `ticket-qr.png` bằng quét giải mã (`pngjs` + `jsqr`):
+
+```bash
+docker compose up -d mailpit
+npm run mail:batch-check --workspace=@cinema/notification-api
+```
+
+Có thể tùy chỉnh số lượng vé và độ song song qua biến môi trường:
+`BATCH_COUNT=30 BATCH_CONCURRENCY=5 MAILPIT_HTTP_URL=http://127.0.0.1:8025`.
+Sau khi chạy xong, mở [Mailpit](http://localhost:8025) để kiểm tra hộp thư, ảnh QR
+nhúng trực tiếp trong email và chụp ảnh minh chứng cho báo cáo đồ án.
