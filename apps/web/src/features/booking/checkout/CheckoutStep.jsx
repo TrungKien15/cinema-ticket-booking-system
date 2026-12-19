@@ -9,6 +9,7 @@ import {
   useCreateBooking,
 } from '@/api/bookingApi';
 import { generatePaymentAttemptId } from '@/api/paymentApi';
+import { AnimatedPrice } from '@/components/motion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -180,32 +181,39 @@ export function CheckoutStep({ onHoldExpired }) {
   return (
     <section aria-labelledby="checkout-step-heading" className="space-y-4">
       <div className="space-y-1">
-        <h2 id="checkout-step-heading" className="text-lg font-bold text-slate-900 sm:text-xl">
+        <h2 id="checkout-step-heading" className="text-lg font-semibold text-[#EEF0F5] sm:text-xl">
           Bước 3: Nhập thông tin khách hàng
         </h2>
-        <p className="text-sm text-slate-600">
-          Điền thông tin liên hệ để nhận mã đặt chỗ và vé điện tử kèm mã QR qua email.
+        <p className="text-sm text-slate-400">
+          Điền thông tin liên hệ để nhận mã đặt chỗ và vé điện tử kèm mã QR qua email
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
-        <Card>
+        <Card className="rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
           <CardHeader className="pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#EEF0F5]">
                 {isMemberMode ? (
-                  <UserCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <UserCheck className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                 ) : (
-                  <UserRound className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  <UserRound className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 )}
                 <span>Thông tin người nhận vé</span>
               </CardTitle>
 
-              <Badge variant={isMemberMode ? 'secondary' : 'outline'}>
+              <Badge
+                variant={isMemberMode ? 'secondary' : 'outline'}
+                className={
+                  isMemberMode
+                    ? 'rounded-md border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                    : 'rounded-md border-white/12 bg-white/[0.04] font-normal text-slate-300'
+                }
+              >
                 {isMemberMode ? 'Thành viên' : 'Khách vãng lai (Guest checkout)'}
               </Badge>
             </div>
-            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">
+            <p className="text-xs leading-relaxed text-slate-400 sm:text-sm">
               {isMemberMode
                 ? 'Thông tin tài khoản đã được điền sẵn — bạn vẫn có thể chỉnh sửa nếu đặt hộ người khác.'
                 : 'Không cần đăng nhập tài khoản. Vé điện tử và mã QR sẽ được gửi tới email bên dưới.'}
@@ -259,13 +267,13 @@ export function CheckoutStep({ onHoldExpired }) {
               />
 
               <div className="space-y-1.5 pt-1">
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-800">
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm text-slate-200">
                   <input
                     id="checkout-acceptTerms"
                     type="checkbox"
                     aria-invalid={errors.acceptTerms ? 'true' : undefined}
                     aria-describedby={errors.acceptTerms ? 'checkout-acceptTerms-error' : undefined}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-600"
+                    className="mt-0.5 h-4 w-4 rounded border-white/30 bg-[#0B0F19] accent-rose-600 focus:ring-2 focus:ring-rose-500"
                     {...register('acceptTerms')}
                   />
                   <span>
@@ -277,7 +285,7 @@ export function CheckoutStep({ onHoldExpired }) {
                   <p
                     id="checkout-acceptTerms-error"
                     role="alert"
-                    className="text-sm font-medium text-rose-700"
+                    className="text-sm font-medium text-rose-400"
                   >
                     {errors.acceptTerms.message}
                   </p>
@@ -285,18 +293,22 @@ export function CheckoutStep({ onHoldExpired }) {
               </div>
             </CardContent>
 
-            <CardFooter className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-between">
+            <CardFooter className="flex flex-col-reverse gap-2 border-t border-white/[0.08] pt-5 sm:flex-row sm:justify-between">
               <Button
                 type="button"
                 variant="outline"
-                className="w-full sm:w-auto"
+                className="w-full rounded-lg border-white/12 bg-[#1A1E28] text-[#EEF0F5] hover:bg-[#232836] hover:text-white sm:w-auto"
                 disabled={isBusy}
                 onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
               >
                 Quay lại chọn bắp nước
               </Button>
 
-              <Button type="submit" className="w-full sm:w-auto" disabled={isBusy}>
+              <Button
+                type="submit"
+                className="w-full rounded-lg bg-rose-600 font-medium text-white transition-[background-color,transform] duration-150 hover:bg-rose-500 active:scale-[0.97] sm:w-auto"
+                disabled={isBusy}
+              >
                 {isBusy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -312,18 +324,18 @@ export function CheckoutStep({ onHoldExpired }) {
 
         {/* Sticky Order Summary */}
         <div className="lg:sticky lg:top-24 lg:self-start">
-          <Card>
+          <Card className="rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Ticket className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#EEF0F5]">
+                <Ticket className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 <span>Tóm tắt đơn đặt vé</span>
               </CardTitle>
             </CardHeader>
 
             <CardContent className="space-y-3 text-sm">
               <div className="flex items-start justify-between gap-2">
-                <span className="text-slate-600">Ghế đang giữ</span>
-                <span className="text-right font-semibold text-slate-900">
+                <span className="text-slate-400">Ghế đang giữ</span>
+                <span className="text-right font-mono font-medium text-[#EEF0F5]">
                   {state.selectedSeats.length > 0
                     ? state.selectedSeats.map((s) => s.seatCode).join(', ')
                     : 'Chưa chọn'}
@@ -331,20 +343,22 @@ export function CheckoutStep({ onHoldExpired }) {
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600">Tiền ghế</span>
-                <span className="font-semibold text-slate-900">{formatCurrencyVND(seatTotal)}</span>
+                <span className="text-slate-400">Tiền ghế</span>
+                <span className="font-mono font-medium text-[#EEF0F5] tabular-nums">
+                  {formatCurrencyVND(seatTotal)}
+                </span>
               </div>
 
               {state.selectedCombos.length > 0 && (
                 <>
-                  <Separator />
+                  <Separator className="bg-white/[0.08]" />
                   <ul className="space-y-1.5" aria-label="Combo bắp nước đã chọn">
                     {state.selectedCombos.map((combo) => (
                       <li key={combo.id} className="flex items-start justify-between gap-2">
-                        <span className="text-slate-700">
+                        <span className="text-slate-300">
                           {combo.name} × {combo.quantity}
                         </span>
-                        <span className="shrink-0 font-medium text-slate-900">
+                        <span className="shrink-0 font-mono font-medium text-[#EEF0F5] tabular-nums">
                           {formatCurrencyVND(combo.unitPriceVnd * combo.quantity)}
                         </span>
                       </li>
@@ -354,24 +368,25 @@ export function CheckoutStep({ onHoldExpired }) {
               )}
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-600">Tiền bắp nước</span>
-                <span className="font-semibold text-slate-900">{formatCurrencyVND(comboTotal)}</span>
-              </div>
-
-              <Separator />
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-slate-900">Tổng cộng</span>
-                <span
-                  data-testid="checkout-grand-total"
-                  className="text-lg font-bold text-indigo-700"
-                >
-                  {formatCurrencyVND(grandTotal)}
+                <span className="text-slate-400">Tiền bắp nước</span>
+                <span className="font-mono font-medium text-[#EEF0F5] tabular-nums">
+                  {formatCurrencyVND(comboTotal)}
                 </span>
               </div>
 
-              <p className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <Separator className="bg-white/[0.08]" />
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#EEF0F5]">Tổng cộng</span>
+                <AnimatedPrice
+                  value={grandTotal}
+                  data-testid="checkout-grand-total"
+                  className="font-mono text-lg font-semibold text-[#EEF0F5] tabular-nums"
+                />
+              </div>
+
+              <p className="flex items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
                 <span>Thông tin của bạn được bảo mật và chỉ dùng để phát hành vé điện tử.</span>
               </p>
             </CardContent>
