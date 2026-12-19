@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, Check, Clock, Share2, Star, Users } from 'lucide-react';
+import { m } from 'motion/react';
+import { Armchair, ArrowLeft, Calendar, Check, Clock, Heart, Share2, Star, Users } from 'lucide-react';
 import { API_BASE_URL } from '@/api/client';
 import { useMovie } from '@/api/movieApi';
 import { useCinemas, useShowtimes } from '@/api/showtimeApi';
+import { CINEMA_EASE, ScrollReveal } from '@/components/motion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,10 +13,15 @@ import { formatCurrencyVND, formatDateVN, getDateKeyVN } from '@/lib/utils';
 import { ShowtimeFilter } from './ShowtimeFilter';
 import { ShowtimeList } from './ShowtimeList';
 
+function roundTo5000(amount) {
+  return Math.round(amount / 5000) * 5000;
+}
+
 export function MovieDetailPage() {
   const { movieId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [copiedShare, setCopiedShare] = useState(false);
+  const [selectedTier, setSelectedTier] = useState(null);
 
   const cinema = searchParams.get('cinema') || 'all';
   const date = searchParams.get('date') || 'all';
@@ -67,8 +74,8 @@ export function MovieDetailPage() {
   if (movieLoading) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-64 w-full bg-white/10" />
+        <Skeleton className="h-32 w-full bg-white/10" />
       </div>
     );
   }
@@ -77,22 +84,64 @@ export function MovieDetailPage() {
     return null;
   }
 
+  const basePrice = Number(movie.basePrice) || 95000;
+  const passTiers = [
+    {
+      key: 'standard',
+      name: 'Ghế Thường',
+      price: basePrice,
+      icon: Armchair,
+      accent: 'border-white/[0.08] bg-[#11141C]',
+      iconClass: 'border border-white/10 bg-[#1A1E28] text-slate-300',
+      description: 'Vị trí tiêu chuẩn, góc nhìn rõ ràng toàn bộ màn hình chiếu',
+    },
+    {
+      key: 'vip',
+      name: 'Ghế VIP',
+      price: roundTo5000(basePrice * 1.25),
+      icon: Star,
+      accent: 'border-amber-400/25 bg-[#11141C]',
+      iconClass: 'border border-amber-400/20 bg-[#1A1E28] text-amber-300',
+      description: 'Hàng ghế trung tâm tầm nhìn đẹp, âm thanh vòm sống động',
+    },
+    {
+      key: 'couple',
+      name: 'Ghế Đôi (Couple)',
+      price: roundTo5000(basePrice * 2.1),
+      icon: Heart,
+      accent: 'border-rose-400/25 bg-[#11141C]',
+      iconClass: 'border border-rose-400/20 bg-[#1A1E28] text-rose-300',
+      description: 'Ghế đôi rộng rãi hàng sau cho 2 người, không áp dụng luật ghế lẻ',
+    },
+  ];
+
   return (
     <div className="space-y-8">
       <div>
         <Link
           to="/movies"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-white hover:underline"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 text-slate-400" aria-hidden="true" />
           <span>Quay lại danh sách phim</span>
         </Link>
       </div>
 
-      {/* Movie info header */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-8">
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[220px_1fr] lg:grid-cols-[250px_1fr]">
-          <div className="mx-auto aspect-[2/3] w-52 overflow-hidden rounded-xl bg-slate-900 shadow-md md:mx-0 md:w-full">
+      {/* Movie info header with atmospheric poster backdrop */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11141C] p-5 sm:p-8">
+        <img
+          src={movie.posterUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-20 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090B11]/95 via-[#090B11]/88 to-[#090B11]/72"
+        />
+
+        <div className="relative z-10 grid grid-cols-1 gap-6 md:grid-cols-[220px_1fr] lg:grid-cols-[250px_1fr]">
+          <div className="mx-auto aspect-[2/3] w-52 overflow-hidden rounded-xl border border-white/12 bg-[#07080D] md:mx-0 md:w-full">
             <img
               src={movie.posterUrl}
               alt={`Poster phim ${movie.title}`}
@@ -107,80 +156,94 @@ export function MovieDetailPage() {
 
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={movie.ageRating === 'P' ? 'success' : 'destructive'}>
+              <Badge
+                variant={movie.ageRating === 'P' ? 'success' : 'destructive'}
+                className="rounded-md"
+              >
                 {movie.ageRating}
               </Badge>
               {movie.formats?.map((fmt) => (
-                <Badge key={fmt} variant="outline">
+                <Badge
+                  key={fmt}
+                  variant="outline"
+                  className="rounded-md border-white/15 bg-white/[0.06] font-normal text-slate-200"
+                >
                   {fmt}
                 </Badge>
               ))}
               {movie.rating && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/25 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300 tabular-nums">
+                  <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" aria-hidden="true" />
                   {movie.rating}/10
                 </span>
               )}
             </div>
 
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#EEF0F5] sm:text-3xl lg:text-4xl">
               {movie.title}
             </h1>
 
-            <p className="text-sm leading-relaxed text-slate-700 sm:text-base">{movie.synopsis}</p>
+            <p className="text-sm leading-relaxed text-slate-300 sm:text-base">{movie.synopsis}</p>
 
-            <div className="grid grid-cols-1 gap-2.5 border-y border-slate-100 py-4 text-sm text-slate-700 sm:grid-cols-2">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <div className="grid grid-cols-1 gap-2.5 border-y border-white/[0.08] py-4 text-sm text-slate-300 sm:grid-cols-2">
+              <div className="flex items-center gap-2 tabular-nums">
+                <Clock className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 <span>
-                  Thời lượng: <strong>{movie.durationMinutes} phút</strong>
+                  Thời lượng: <strong className="font-medium text-[#EEF0F5]">{movie.durationMinutes} phút</strong>
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <div className="flex items-center gap-2 tabular-nums">
+                <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 <span>
-                  Khởi chiếu: <strong>{formatDateVN(movie.releaseDate)}</strong>
+                  Khởi chiếu:{' '}
+                  <strong className="font-medium text-[#EEF0F5]">{formatDateVN(movie.releaseDate)}</strong>
                 </span>
               </div>
               {movie.director && (
                 <div>
-                  Đạo diễn: <strong>{movie.director}</strong>
+                  Đạo diễn: <strong className="font-medium text-[#EEF0F5]">{movie.director}</strong>
                 </div>
               )}
               {movie.genres?.length > 0 && (
                 <div>
-                  Thể loại: <strong>{movie.genres.join(', ')}</strong>
+                  Thể loại: <strong className="font-medium text-[#EEF0F5]">{movie.genres.join(', ')}</strong>
                 </div>
               )}
               {movie.cast?.length > 0 && (
                 <div className="flex items-start gap-2 sm:col-span-2">
-                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                   <span>
-                    Diễn viên: <strong>{movie.cast.join(', ')}</strong>
+                    Diễn viên: <strong className="font-medium text-[#EEF0F5]">{movie.cast.join(', ')}</strong>
                   </span>
                 </div>
               )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-400 tabular-nums">
                 Giá vé từ{' '}
-                <strong className="text-base text-indigo-700">
+                <strong className="font-mono text-lg font-medium text-[#EEF0F5]">
                   {formatCurrencyVND(movie.basePrice)}
                 </strong>
               </p>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={handleCopyShare}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopyShare}
+                  className="rounded-lg border-white/12 bg-[#1A1E28] px-4 text-[#EEF0F5] hover:bg-[#232836] hover:text-white"
+                >
                   {copiedShare ? (
                     <>
-                      <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                      <Check className="h-4 w-4 text-emerald-400" aria-hidden="true" />
                       <span>Đã chép liên kết chia sẻ</span>
                     </>
                   ) : (
                     <>
-                      <Share2 className="h-4 w-4" aria-hidden="true" />
-                      <span>Sao chép link chia sẻ (SSR)</span>
+                      <Share2 className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                      <span>Sao chép link chia sẻ</span>
                     </>
                   )}
                 </Button>
@@ -190,32 +253,84 @@ export function MovieDetailPage() {
         </div>
       </section>
 
+      {/* Ticket Pass Tiers (reference VND pricing) */}
+      <ScrollReveal>
+        <section aria-labelledby="ticket-tiers-heading" className="space-y-4">
+          <div>
+            <h2 id="ticket-tiers-heading" className="text-lg font-semibold text-[#EEF0F5] sm:text-xl">
+              Hạng vé & bảng giá tham khảo (2D)
+            </h2>
+            <p className="mt-1 text-xs text-slate-400 sm:text-sm">
+              Giá chính xác theo từng định dạng (2D/3D/IMAX) được tính tự động khi chọn ghế
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {passTiers.map(({ key, name, price, icon: Icon, accent, iconClass, description }) => {
+              const isTierSelected = selectedTier === key;
+              return (
+                <m.button
+                  key={key}
+                  type="button"
+                  aria-pressed={isTierSelected}
+                  onClick={() => setSelectedTier((prev) => (prev === key ? null : key))}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.99 }}
+                  transition={{ duration: 0.16, ease: CINEMA_EASE }}
+                  className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${accent} ${
+                    isTierSelected ? 'border-rose-500/80 bg-[#181C26]' : 'hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex w-full items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <h3 className="text-base font-semibold text-[#EEF0F5]">{name}</h3>
+                      <p className="text-xs leading-relaxed text-slate-400">{description}</p>
+                    </div>
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconClass}`}>
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <div className="mt-4 flex w-full items-baseline justify-between border-t border-dashed border-white/12 pt-3">
+                    <span className="text-xs text-slate-400">Tham khảo</span>
+                    <span className="font-mono text-lg font-medium text-[#EEF0F5] tabular-nums">
+                      {formatCurrencyVND(price)}
+                    </span>
+                  </div>
+                </m.button>
+              );
+            })}
+          </div>
+        </section>
+      </ScrollReveal>
+
       {/* Showtimes filter & list */}
-      <section aria-labelledby="movie-showtimes-heading" className="space-y-4">
-        <div>
-          <h2 id="movie-showtimes-heading" className="text-xl font-bold text-slate-900">
-            Lịch chiếu phim
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Chọn cụm rạp, ngày, định dạng và khung giờ phù hợp để đặt vé.
-          </p>
-        </div>
+      <ScrollReveal delay={0.04}>
+        <section aria-labelledby="movie-showtimes-heading" className="space-y-4">
+          <div>
+            <h2 id="movie-showtimes-heading" className="text-xl font-semibold text-[#EEF0F5]">
+              Lịch chiếu phim
+            </h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Chọn cụm rạp, ngày, định dạng và khung giờ phù hợp để đặt vé
+            </p>
+          </div>
 
-        <ShowtimeFilter
-          cinemas={cinemas}
-          availableDates={availableDates}
-          filters={{ cinema, date, format, slot }}
-          onChange={updateFilterParam}
-          onReset={resetFilters}
-        />
+          <ShowtimeFilter
+            cinemas={cinemas}
+            availableDates={availableDates}
+            filters={{ cinema, date, format, slot }}
+            onChange={updateFilterParam}
+            onReset={resetFilters}
+          />
 
-        <ShowtimeList
-          showtimes={showtimes}
-          cinemas={cinemas}
-          isLoading={showtimesLoading}
-          onResetFilters={resetFilters}
-        />
-      </section>
+          <ShowtimeList
+            showtimes={showtimes}
+            cinemas={cinemas}
+            isLoading={showtimesLoading}
+            onResetFilters={resetFilters}
+          />
+        </section>
+      </ScrollReveal>
     </div>
   );
 }
