@@ -15,6 +15,7 @@ export const router = createBrowserRouter([
       { index: true, lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminOverview }) },
       { path: 'catalog/:resource', lazy: async () => ({ Component: (await import('@/features/admin/AdminCatalogPage')).AdminCatalogPage }) },
       { path: 'showtimes', lazy: async () => ({ Component: (await import('@/features/admin/AdminShowtimesPage')).AdminShowtimesPage }) },
+      { path: 'reports', lazy: async () => ({ Component: (await import('@/features/admin/reports/AdminRevenuePage')).AdminRevenuePage }) },
       { path: 'cinemas', lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminCinemas }) },
       { path: 'cinemas/:cinemaId', lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminCinema }) },
     ],
