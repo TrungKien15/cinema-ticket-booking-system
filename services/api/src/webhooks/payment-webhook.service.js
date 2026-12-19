@@ -1,6 +1,6 @@
-import { createHmac } from 'node:crypto';
 import { sendTicketSchema } from '@cinema/shared';
 import { findBookingTicketForDelivery } from '../bookings/booking-lookup.service.js';
+import { signTicketVerificationToken } from '../bookings/ticket-token.js';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
@@ -11,9 +11,7 @@ async function notifyTicketIssued(bookingId) {
     const ticket = await findBookingTicketForDelivery(bookingId);
     if (!ticket?.recipientEmail) return;
 
-    const verificationToken = createHmac('sha256', env.JWT_ACCESS_SECRET)
-      .update(JSON.stringify(['cinema-ticket-v1', ticket.bookingId, ticket.bookingCode]))
-      .digest('base64url');
+    const verificationToken = signTicketVerificationToken(ticket.bookingId, ticket.bookingCode);
     const payload = sendTicketSchema.parse({ ...ticket, verificationToken });
     const response = await fetch(`${env.NOTIFICATION_API_URL}/notifications/send-ticket`, {
       method: 'POST',
