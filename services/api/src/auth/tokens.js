@@ -65,10 +65,11 @@ export async function verifyAccessToken(token) {
  * Cookie options for Refresh Token (HttpOnly, SameSite=Strict, Path restricted to /api/v1/auth).
  */
 export function getRefreshCookieOptions() {
+  const sameSite = env.REFRESH_COOKIE_SAME_SITE ?? 'strict';
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    secure: env.NODE_ENV === 'production' || sameSite === 'none',
+    sameSite,
     path: '/api/v1/auth',
     maxAge: REFRESH_TOKEN_TTL_MS,
   };

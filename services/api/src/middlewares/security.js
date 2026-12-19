@@ -1,8 +1,9 @@
 import { rateLimit } from 'express-rate-limit';
+import { parseAllowedOrigins } from '@cinema/shared';
 import { env } from '../config/env.js';
 import { AppError, sendError } from '../utils/errors.js';
 
-export const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+export const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
 
 /**
  * Create a rate limiter returning a standardized 429 JSON error.

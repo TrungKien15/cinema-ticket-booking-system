@@ -1,0 +1,125 @@
+services:
+  - type: web
+    name: cinema-core-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm run migrate:latest --workspace=@cinema/api && npm run start --workspace=@cinema/api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-core-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: WEBHOOK_HMAC_SECRET
+        sync: false
+      - key: PAYMENT_SERVICE_TOKEN_PRIVATE_KEY
+        sync: false
+      - key: PAYMENT_API_URL
+        sync: false
+      - key: NOTIFICATION_API_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: REFRESH_COOKIE_SAME_SITE
+        value: none
+
+  - type: web
+    name: cinema-payment-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm run migrate:latest --workspace=@cinema/payment-api && npm run start --workspace=@cinema/payment-api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-payment-db
+          property: connectionString
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: WEBHOOK_HMAC_SECRET
+        sync: false
+      - key: PAYMENT_SERVICE_TOKEN_PUBLIC_KEY
+        sync: false
+      - key: CORE_API_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+
+  - type: web
+    name: cinema-notification-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm run migrate:latest --workspace=@cinema/notification-api && npm run start --workspace=@cinema/notification-api
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+      - key: DATABASE_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-notification-db
+          property: connectionString
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+
+databases:
+  - name: cinema-core-db
+    databaseName: cinema_core
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+  - name: cinema-payment-db
+    databaseName: cinema_payment
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+  - name: cinema-notification-db
+    databaseName: cinema_notification
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
