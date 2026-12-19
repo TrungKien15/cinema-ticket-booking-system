@@ -13,7 +13,7 @@ export function RootLayout() {
   }, [pathname]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#090B11] text-[#EEF0F5] print:bg-white print:bg-none print:text-slate-900">
       <Header isSignedIn={isAuthenticated} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <Outlet />

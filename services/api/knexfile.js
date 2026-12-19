@@ -1,3 +1,4 @@
+import { buildPgConnection } from '@cinema/shared';
 import { env } from './src/config/env.js';
 
 const configureSession = (conn, done) => {
@@ -9,7 +10,7 @@ const configureSession = (conn, done) => {
 export default {
   development: {
     client: 'pg',
-    connection: env.DATABASE_URL,
+    connection: buildPgConnection(env.DATABASE_URL, env.DATABASE_SSL),
     pool: { min: 2, max: 10, afterCreate: configureSession },
     migrations: {
       directory: './src/db/migrations',
@@ -33,7 +34,7 @@ export default {
   },
   production: {
     client: 'pg',
-    connection: env.DATABASE_URL,
+    connection: buildPgConnection(env.DATABASE_URL, env.DATABASE_SSL),
     pool: { min: 2, max: 20, afterCreate: configureSession },
     migrations: {
       directory: './src/db/migrations',

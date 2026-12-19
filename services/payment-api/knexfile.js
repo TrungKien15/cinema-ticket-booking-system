@@ -1,8 +1,9 @@
+import { buildPgConnection } from '@cinema/shared';
 import { env } from './src/config/env.js';
 
 const config = {
   client: 'pg',
-  connection: env.DATABASE_URL,
+  connection: buildPgConnection(env.DATABASE_URL, env.DATABASE_SSL),
   pool: {
     min: 0,
     max: 10,

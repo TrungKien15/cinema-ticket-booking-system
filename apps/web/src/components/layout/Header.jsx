@@ -13,22 +13,25 @@ const NAV_ITEMS = [
 
 function HeaderAccount({ isSignedIn, compact = false, onClick }) {
   const className = cn(
-    'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 font-medium',
-    compact ? 'h-8 text-xs' : 'h-10 w-full text-sm'
+    'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 font-medium transition-colors',
+    compact ? 'h-9 text-sm' : 'h-10 w-full text-sm'
   );
 
   return isSignedIn ? (
-    <span className={cn(className, 'bg-indigo-50 text-indigo-700')}>
-      <User className="h-4 w-4" aria-hidden="true" />
+    <span className={cn(className, 'border border-emerald-500/25 bg-emerald-500/10 text-emerald-300')}>
+      <User className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>Đã đăng nhập</span>
     </span>
   ) : (
     <Link
       to="/login"
       onClick={onClick}
-      className={cn(className, 'bg-indigo-600 text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2')}
+      className={cn(
+        className,
+        'border border-white/12 bg-[#1A1E28] text-slate-100 hover:bg-[#232836] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11]'
+      )}
     >
-      <User className="h-4 w-4" aria-hidden="true" />
+      <User className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
       <span>Đăng nhập</span>
     </Link>
   );
@@ -44,14 +47,14 @@ export function Header({ isSignedIn = false }) {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#090B11]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <Link
           to="/"
-          className="flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-indigo-700 sm:text-xl"
+          className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-semibold tracking-normal text-[#EEF0F5] sm:text-lg"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-            <Film className="h-5 w-5" aria-hidden="true" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-600 text-white">
+            <Film className="h-4 w-4" aria-hidden="true" />
           </span>
           <span>Cinema Booking</span>
         </Link>
@@ -65,38 +68,34 @@ export function Header({ isSignedIn = false }) {
               end={end}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
                 )
               }
             >
-              {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
+              {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
               <span>{label}</span>
             </NavLink>
           ))}
         </nav>
 
-        {/* Compact autocomplete search + auth (Desktop & Tablet) */}
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Right controls: desktop search, tablet/mobile search toggle, auth & mobile menu */}
+        <div className="flex shrink-0 items-center gap-2">
           <SearchAutocomplete
             variant="compact"
             inputId="header-movie-search"
-            placeholder="Tìm phim, diễn viên..."
-            className="w-48 lg:w-64"
+            placeholder="Tìm phim, diễn viên"
+            className="hidden lg:block lg:w-56 xl:w-64"
           />
 
-          <HeaderAccount isSignedIn={isSignedIn} compact />
-        </div>
-
-        {/* Mobile controls (< 768px) */}
-        <div className="flex items-center gap-1.5 md:hidden">
           <Button
             variant="ghost"
             size="icon"
             aria-label={mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm phim'}
             aria-expanded={mobileSearchOpen}
+            className="text-slate-200 hover:bg-white/10 hover:text-white lg:hidden"
             onClick={() => {
               setMobileSearchOpen((prev) => !prev);
               setMobileMenuOpen(false);
@@ -104,11 +103,17 @@ export function Header({ isSignedIn = false }) {
           >
             <Search className="h-5 w-5" aria-hidden="true" />
           </Button>
+
+          <div className="hidden md:block">
+            <HeaderAccount isSignedIn={isSignedIn} compact />
+          </div>
+
           <Button
             variant="ghost"
             size="icon"
             aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={mobileMenuOpen}
+            className="text-slate-200 hover:bg-white/10 hover:text-white md:hidden"
             onClick={() => {
               setMobileMenuOpen((prev) => !prev);
               setMobileSearchOpen(false);
@@ -123,9 +128,9 @@ export function Header({ isSignedIn = false }) {
         </div>
       </div>
 
-      {/* Mobile collapsible autocomplete search */}
+      {/* Collapsible autocomplete search (< 1024px) */}
       {mobileSearchOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+        <div className="border-t border-white/[0.08] bg-[#0B0D14]/95 px-4 py-3 backdrop-blur-md lg:hidden">
           <SearchAutocomplete
             variant="compact"
             inputId="mobile-movie-search"
@@ -139,7 +144,7 @@ export function Header({ isSignedIn = false }) {
       {mobileMenuOpen && (
         <nav
           aria-label="Điều hướng di động"
-          className="border-t border-slate-200 bg-white px-4 py-3 space-y-1 md:hidden"
+          className="space-y-1 border-t border-white/[0.08] bg-[#0B0D14]/95 px-4 py-3 backdrop-blur-md md:hidden"
         >
           {NAV_ITEMS.map(({ to, label, end, icon: Icon }) => (
             <NavLink
@@ -149,10 +154,10 @@ export function Header({ isSignedIn = false }) {
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                  'flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-white/[0.08] text-white'
+                    : 'text-slate-400 hover:bg-white/[0.05] hover:text-slate-100'
                 )
               }
             >
@@ -160,8 +165,11 @@ export function Header({ isSignedIn = false }) {
               <span>{label}</span>
             </NavLink>
           ))}
-          <div className="pt-2">
-            <HeaderAccount isSignedIn={isSignedIn} onClick={closeMobilePanels} />
+          <div className="border-t border-white/[0.08] pt-2">
+            <HeaderAccount
+              isSignedIn={isSignedIn}
+              onClick={() => setMobileMenuOpen(false)}
+            />
           </div>
         </nav>
       )}

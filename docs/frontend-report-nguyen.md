@@ -2,7 +2,7 @@
 
 - **Tác giả:** Nguyễn Công Nguyên — MSSV: `24120106`
 - **Phạm vi:** Ứng dụng SPA phía khách hàng (`apps/web`) trong hệ thống *Cinema Ticket Booking System*
-- **Stack chính:** React 19, Vite 6, React Router (`createBrowserRouter`), TanStack Query 5, `react-hook-form`, `zod`, Tailwind CSS 4, `lucide-react`, `qrcode`
+- **Stack chính:** React 19, Vite 6, React Router (`createBrowserRouter`), TanStack Query 5, `react-hook-form`, `zod`, Tailwind CSS 4, `lucide-react`, `qrcode`, `motion` (`motion/react`)
 
 ---
 
@@ -50,10 +50,10 @@ Luồng đặt vé tại route `/booking/:showtimeId` (`BookingPage.jsx`) đư�
 
 ### 3.1. Bộ kiểm thử tự động (Vitest + React Testing Library)
 Kết quả chạy kiểm thử toàn bộ workspace `apps/web` bằng `npm test --workspace=web` và `npm run lint`:
-- **Static Analysis (`oxlint`):** `Found 0 warnings and 0 errors` trên **123 files**.
-- **Automated Tests (`vitest run`):** **28/28 test files passed — 214/214 tests passed** (0 failed, 0 skipped), gồm:
-  - Unit tests thuần logic: `seatUtils.test.js` (9 tests), `bookingReducer.test.js` (11 tests), `ticketQrUtils.test.js` (8 tests), `useCountdown.test.js` (6 tests), `useDebounce.test.js` (3 tests) và bộ test API client (`movieApi.test.js`, `showtimeApi.test.js`, `comboApi.test.js`, `bookingApi.test.js`, `paymentApi.test.js`).
-  - RTL Component & Integration tests: `SeatMap.test.jsx` (12 tests), `BookingFlow.test.jsx` (8 tests), `ComboSelectionStep.test.jsx` (9 tests), `CheckoutStep.test.jsx` (10 tests), `PaymentStep.test.jsx` (9 tests), `ConfirmationPage.test.jsx` (9 tests), `TicketLookupPage.test.jsx` (8 tests), `SearchAutocomplete.test.jsx` (6 tests), `MoviesAndDetail.test.jsx` (5 tests), `HomePage.test.jsx` (6 tests), `App.test.jsx` (2 tests), `performance.test.jsx` (8 tests), cùng các suite Auth và Admin.
+- **Static Analysis (`oxlint`):** `Found 0 warnings and 0 errors` trên **128 files**.
+- **Automated Tests (`vitest run`):** **28/28 test files passed — 220/220 tests passed** (0 failed, 0 skipped), gồm:
+  - Unit tests thuần logic: `seatUtils.test.js` (9 tests), `bookingReducer.test.js` (12 tests), `ticketQrUtils.test.js` (8 tests), `useCountdown.test.js` (6 tests), `useDebounce.test.js` (3 tests) và bộ test API client (`movieApi.test.js`, `showtimeApi.test.js`, `comboApi.test.js`, `bookingApi.test.js`, `paymentApi.test.js`).
+  - RTL Component & Integration tests: `SeatMap.test.jsx` (13 tests), `BookingFlow.test.jsx` (9 tests), `ComboSelectionStep.test.jsx` (9 tests), `CheckoutStep.test.jsx` (10 tests), `PaymentStep.test.jsx` (10 tests), `ConfirmationPage.test.jsx` (9 tests), `TicketLookupPage.test.jsx` (8 tests), `SearchAutocomplete.test.jsx` (6 tests), `MoviesAndDetail.test.jsx` (6 tests), `HomePage.test.jsx` (7 tests), `App.test.jsx` (2 tests), `performance.test.jsx` (8 tests), cùng các suite Auth và Admin.
 
 ### 3.2. Tuân thủ WCAG AA
 - Toàn bộ ô chọn ghế trên `SeatMap`, nút chọn combo, input form (`CheckoutStep`), listbox gợi ý (`SearchAutocomplete`) và mã QR (`QRCodeDisplay`) có nhãn `aria-label` / `role` / `aria-invalid` rõ ràng, kết hợp icon và nhãn chữ không phụ thuộc hoàn toàn vào màu sắc, độ tương phản chữ/nền đạt mức WCAG AA.
@@ -67,40 +67,42 @@ Kết quả chạy kiểm thử toàn bộ workspace `apps/web` bằng `npm test
 2. **Step-based Code Splitting (`apps/web/src/features/booking/BookingPage.jsx`):** Tách `ComboSelectionStep`, `CheckoutStep`, và `PaymentStep` bằng `React.lazy(...)` + `<Suspense fallback={<BookingStepFallback />}>`, giữ `SeatSelectionStep` hiển thị ngay khi người dùng mở Bước 1.
 3. **Cô lập thư viện nặng & Vendor Chunks (`apps/web/chunkStrategy.js`, `vite.config.js`):**
    - `qrcode` chỉ nằm trong lazy chunk `ConfirmationPage`.
-   - `resolveManualChunk` tách ổn định `vendor-react` (`react`, `react-dom`, `react-router`, `scheduler`), `vendor-query` (`@tanstack/*`), và `vendor-icons` (`lucide-react`) để trình duyệt cache dài hạn giữa các lần deploy.
+   - `resolveManualChunk` tách ổn định `vendor-react` (`react`, `react-dom`, `react-router`, `scheduler`), `vendor-query` (`@tanstack/*`), `vendor-icons` (`lucide-react`), và `vendor-motion` (`motion` / `framer-motion`) để trình duyệt cache dài hạn giữa các lần deploy.
+   - Tầng hiệu ứng động (`apps/web/src/components/motion/`) bọc toàn ứng dụng với `<MotionConfig reducedMotion="user">` và `<LazyMotion features={domMax}>`, chỉ animate `transform` và `opacity` để giữ 60fps và tôn trọng `prefers-reduced-motion`.
 4. **Tối ưu tải ảnh & chống giật bố cục CLS:**
    - Gắn `loading="lazy"` và `decoding="async"` cho ảnh dưới màn hình đầu tiên (`MovieCard.jsx`, `MoviesPage.jsx`, `ComboCard.jsx`, thumbnail gợi ý `SearchAutocomplete.jsx`).
    - Gắn `loading="eager"`, `fetchPriority="high"`, `decoding="async"` và kích thước tường minh `width` / `height` cho ảnh LCP spotlight ở `HeroBanner.jsx` và `MovieDetailPage.jsx`, cùng `width={176} height={176}` trên `QRCodeDisplay.jsx`.
 
 ### 4.2. So sánh kích thước Bundle trước và sau tối ưu (`vite build`)
 
-| Hạng mục (`apps/web/dist/assets/`) | Trước tối ưu (Ng3.3) | Sau tối ưu (Ng3.4) | Ghi chú |
-| :--- | :---: | :---: | :--- |
-| App Entry `index-*.js` | `446.42 kB` (`139.11 kB` gzip) | **`73.62 kB` (`22.68 kB` gzip)** | Tách toàn bộ loader & vendor khỏi app entry |
-| Vendor React (`vendor-react-*.js`) | Gộp trong `index` | `319.67 kB` (`101.78 kB` gzip) | Cache dài hạn theo thư viện lõi |
-| Vendor Query (`vendor-query-*.js`) | Gộp trong `index` | `41.24 kB` (`12.23 kB` gzip) | `@tanstack/react-query` |
-| Vendor Icons (`vendor-icons-*.js`) | Gộp trong `index` | `23.64 kB` (`5.07 kB` gzip) | `lucide-react` |
-| **Tổng JS nạp ban đầu cho `/` (gzip)** | `139.11 kB` | **`141.76 kB`** *(ngân sách `<= 250 kB`)* | Dư ~43.3% so với ngưỡng `250 kB` gzip |
-| `BookingPage-*.js` (Entry đặt vé) | `54.93 kB` (`14.81 kB` gzip) | **`23.73 kB` (`7.94 kB` gzip)** | Giảm **46.4% gzip** nhờ tách Bước 2–4 |
-| Lazy Step 2 (`ComboSelectionStep-*.js`) | Gộp trong `BookingPage` | `9.07 kB` (`3.08 kB` gzip) | Chỉ tải khi vào Bước 2 |
-| Lazy Step 3 (`CheckoutStep-*.js`) | Gộp trong `BookingPage` | `10.76 kB` (`4.01 kB` gzip) | Chỉ tải khi vào Bước 3 |
-| Lazy Step 4 (`PaymentStep-*.js`) | Gộp trong `BookingPage` | `9.73 kB` (`3.40 kB` gzip) | Chỉ tải khi vào Bước 4 |
-| Lazy Xác nhận (`ConfirmationPage-*.js`) | `44.23 kB` (`15.65 kB` gzip) | `43.09 kB` (`15.22 kB` gzip) | Cô lập thư viện `qrcode` |
-| CSS chính (`index-*.css`) | `54.54 kB` (`9.82 kB` gzip) | `54.62 kB` (`9.84 kB` gzip) | Tailwind CSS 4 đã tree-shake |
+| Hạng mục (`apps/web/dist/assets/`) | Trước tối ưu (Ng3.3) | Sau tối ưu (Ng3.4) | Sau tối ưu UI + Motion (bản cuối) | Ghi chú |
+| :--- | :---: | :---: | :---: | :--- |
+| App Entry `index-*.js` | `446.42 kB` (`139.11 kB` gzip) | `73.62 kB` (`22.68 kB` gzip) | **`80.43 kB` (`23.73 kB` gzip)** | Tách toàn bộ loader & vendor khỏi app entry |
+| Vendor React (`vendor-react-*.js`) | Gộp trong `index` | `319.67 kB` (`101.78 kB` gzip) | `319.67 kB` (`101.78 kB` gzip) | Cache dài hạn theo thư viện lõi |
+| Vendor Query (`vendor-query-*.js`) | Gộp trong `index` | `41.24 kB` (`12.23 kB` gzip) | `41.24 kB` (`12.23 kB` gzip) | `@tanstack/react-query` |
+| Vendor Icons (`vendor-icons-*.js`) | Gộp trong `index` | `23.64 kB` (`5.07 kB` gzip) | `24.53 kB` (`5.26 kB` gzip) | `lucide-react` |
+| Vendor Motion (`vendor-motion-*.js`) | — | — | `161.73 kB` (`57.10 kB` gzip) | `motion` (`motion/react`, `LazyMotion`) |
+| **Tổng JS nạp ban đầu cho `/` (gzip)** | `139.11 kB` | `141.76 kB` | **`200.10 kB`** *(ngân sách `<= 250 kB`)* | Dư ~20% so với ngưỡng `250 kB` gzip |
+| `BookingPage-*.js` (Entry đặt vé) | `54.93 kB` (`14.81 kB` gzip) | `23.73 kB` (`7.94 kB` gzip) | **`28.82 kB` (`9.34 kB` gzip)** | Giữ tách lazy Bước 2–4 |
+| Lazy Step 2 (`ComboSelectionStep-*.js`) | Gộp trong `BookingPage` | `9.07 kB` (`3.08 kB` gzip) | `10.21 kB` (`3.35 kB` gzip) | Chỉ tải khi vào Bước 2 |
+| Lazy Step 3 (`CheckoutStep-*.js`) | Gộp trong `BookingPage` | `10.76 kB` (`4.01 kB` gzip) | `11.61 kB` (`4.25 kB` gzip) | Chỉ tải khi vào Bước 3 |
+| Lazy Step 4 (`PaymentStep-*.js`) | Gộp trong `BookingPage` | `9.73 kB` (`3.40 kB` gzip) | `11.41 kB` (`3.83 kB` gzip) | Chỉ tải khi vào Bước 4 |
+| Lazy Xác nhận (`ConfirmationPage-*.js`) | `44.23 kB` (`15.65 kB` gzip) | `43.09 kB` (`15.22 kB` gzip) | `45.14 kB` (`15.51 kB` gzip) | Cô lập thư viện `qrcode` |
+| CSS chính (`index-*.css`) | `54.54 kB` (`9.82 kB` gzip) | `54.62 kB` (`9.84 kB` gzip) | `69.75 kB` (`11.83 kB` gzip) | Tailwind CSS 4 đã tree-shake |
 
 ### 4.3. Kết quả đo Lighthouse thực tế
-Đo bằng `lighthouse` (headless Chrome) trên bản production build (`vite preview` tại `http://localhost:4173/`, `VITE_USE_MOCK=true`):
+Đo bằng `lighthouse` (headless Chrome) trên bản production build (`vite preview` tại `http://localhost:4173/`, `VITE_USE_MOCK=true`, phiên bản UI Polish + Motion):
 
 | Nhóm đánh giá Lighthouse | Điểm đo thực tế | Yêu cầu đồ án |
 | :--- | :---: | :---: |
-| **Performance** | **100 / 100** | `>= 80` |
-| **Accessibility** | **97 / 100** | Đạt WCAG AA |
+| **Performance** | **99 / 100** | `>= 80` |
+| **Accessibility** | **100 / 100** | Đạt WCAG AA *(0 lỗi)* |
 | **Best Practices** | **96 / 100** | — |
 | **SEO** | **92 / 100** | — |
 
 **Các chỉ số Core Web Vitals ghi nhận trên Trang chủ (`/`):**
 - **First Contentful Paint (FCP):** `0.8 s`
-- **Largest Contentful Paint (LCP):** `0.8 s`
-- **Total Blocking Time (TBT):** `70 ms`
+- **Largest Contentful Paint (LCP):** `2.0 s`
+- **Total Blocking Time (TBT):** `40 ms`
 - **Cumulative Layout Shift (CLS):** `0`
 - **Speed Index (SI):** `0.8 s`

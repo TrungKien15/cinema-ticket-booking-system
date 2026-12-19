@@ -63,37 +63,45 @@ export function ConfirmationPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
       {isLoading ? (
-        <Card className="space-y-4 p-6">
-          <Skeleton className="h-7 w-56" />
-          <Skeleton className="h-4 w-80" />
-          <Skeleton className="h-64 w-full" />
+        <Card className="space-y-4 rounded-2xl border-white/[0.08] bg-[#11141C] p-6 shadow-none">
+          <Skeleton className="h-7 w-56 bg-white/10" />
+          <Skeleton className="h-4 w-80 bg-white/10" />
+          <Skeleton className="h-64 w-full bg-white/10" />
         </Card>
       ) : null}
 
       {shouldLookup && error && !isLoading ? (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" aria-hidden="true" />
-          <AlertTitle>Không thể tải thông tin vé điện tử</AlertTitle>
-          <AlertDescription>{bookingLookupErrorMessage(error)}</AlertDescription>
+        <Alert
+          variant="destructive"
+          className="border-rose-500/40 bg-rose-500/12 text-rose-100"
+        >
+          <AlertCircle className="h-4 w-4 text-rose-300" aria-hidden="true" />
+          <AlertTitle className="text-rose-100">Không thể tải thông tin vé điện tử</AlertTitle>
+          <AlertDescription className="text-rose-200">
+            {bookingLookupErrorMessage(error)}
+          </AlertDescription>
         </Alert>
       ) : null}
 
       {!isLoading && (!shouldLookup || !error) && ticket ? (
         <>
           <div className="flex flex-col items-center gap-2 text-center print:hidden">
-            <CheckCircle2 className="h-12 w-12 text-emerald-600" aria-hidden="true" />
-            <h1 className="text-2xl font-bold text-slate-900">Đặt vé thành công!</h1>
-            <p className="max-w-xl text-sm text-slate-600">
+            <CheckCircle2 className="h-11 w-11 text-emerald-400" aria-hidden="true" />
+            <h1 className="text-2xl font-semibold text-[#EEF0F5]">Đặt vé thành công!</h1>
+            <p className="max-w-xl text-sm text-slate-400">
               Vé điện tử của bạn đã sẵn sàng. Vui lòng xuất trình mã QR bên dưới tại quầy soát vé
               hoặc lưu mã đặt chỗ để tra cứu khi cần.
             </p>
           </div>
 
           {ticket.showtimeCancelled ? (
-            <Alert variant="destructive">
-              <AlertCircle className="h-4 w-4" aria-hidden="true" />
-              <AlertTitle>Suất chiếu đã bị hủy</AlertTitle>
-              <AlertDescription>
+            <Alert
+              variant="destructive"
+              className="border-rose-500/40 bg-rose-500/12 text-rose-100"
+            >
+              <AlertCircle className="h-4 w-4 text-rose-300" aria-hidden="true" />
+              <AlertTitle className="text-rose-100">Suất chiếu đã bị hủy</AlertTitle>
+              <AlertDescription className="text-rose-200">
                 Rạp đã thông báo hủy suất chiếu này. Vui lòng liên hệ bộ phận hỗ trợ hoặc tra cứu
                 vé để kiểm tra trạng thái hoàn tiền.
               </AlertDescription>
@@ -101,11 +109,11 @@ export function ConfirmationPage() {
           ) : null}
 
           {ticket.customerInfo?.email ? (
-            <div className="flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 print:hidden">
-              <Mail className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+            <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-200 print:hidden">
+              <Mail className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
               <span>
                 Bản sao vé điện tử đã được gửi tới email{' '}
-                <strong className="font-semibold">{ticket.customerInfo.email}</strong>.
+                <strong className="font-medium text-white">{ticket.customerInfo.email}</strong>.
               </span>
             </div>
           ) : null}
@@ -117,23 +125,23 @@ export function ConfirmationPage() {
       <div className="flex flex-wrap justify-center gap-3 print:hidden">
         <Link
           to="/lookup"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 shadow-xs transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/12 bg-[#1A1E28] px-4 py-2 text-sm font-medium text-[#EEF0F5] transition-colors hover:bg-[#232836] hover:text-white focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11] focus-visible:outline-none"
         >
-          <Search className="h-4 w-4" aria-hidden="true" />
+          <Search className="h-4 w-4 text-slate-400" aria-hidden="true" />
           Tra cứu vé
         </Link>
 
         <Link
           to="/movies"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-900 shadow-xs transition-colors hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-white/12 bg-[#1A1E28] px-4 py-2 text-sm font-medium text-[#EEF0F5] transition-colors hover:bg-[#232836] hover:text-white focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11] focus-visible:outline-none"
         >
-          <Film className="h-4 w-4" aria-hidden="true" />
+          <Film className="h-4 w-4 text-slate-400" aria-hidden="true" />
           Đặt vé phim khác
         </Link>
 
         <Link
           to="/"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-500 focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11] focus-visible:outline-none"
         >
           <Home className="h-4 w-4" aria-hidden="true" />
           Về trang chủ

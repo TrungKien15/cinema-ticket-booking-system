@@ -30,6 +30,7 @@ const bodyParserErrorMap = new Map([
 
 export function createApp({ enableRateLimit = true } = {}) {
   const app = express();
+  app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(helmet());
 
@@ -72,7 +73,13 @@ export function createApp({ enableRateLimit = true } = {}) {
         res.setHeader('X-Request-Id', id);
         return id;
       },
-      redact: ['req.headers.authorization', 'req.headers.cookie'],
+      redact: [
+        'req.headers.authorization',
+        'req.headers.cookie',
+        'req.headers["x-internal-api-key"]',
+        'req.headers["x-webhook-signature"]',
+        'req.headers["x-hold-token"]',
+      ],
     })
   );
 

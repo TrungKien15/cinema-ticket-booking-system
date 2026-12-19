@@ -34,6 +34,20 @@ Docker Compose dùng `http://localhost:3000`. Email mở trang
 `/verify-email?token=…` trên frontend. Khi khách xác nhận, frontend gọi
 `POST /api/v1/auth/verify-email` của Core với payload `{ token }`.
 
+## Gửi email hủy vé & xác nhận hoàn tiền
+
+Khi khách hàng hủy vé thành công và Core API hoàn tất hoàn tiền qua Payment API, Core
+gọi `POST /api/v1/notifications/send-cancellation` với header `X-Internal-Api-Key`.
+
+Payload dùng schema `sendCancellationSchema` của `@cinema/shared`: `bookingId`,
+`bookingCode`, `recipientEmail`, `customerName`, `cinemaName`, `movieTitle`, `roomName`,
+`showtimeStartsAt`, `seatCodes`, `totalAmountVnd`, `refundAmountVnd`, `refundPercentage`,
+`cancelledAt` và `reason`.
+
+Phản hồi `200` kèm `data.messageId` khi SMTP đã nhận thư; `401` khi sai khóa nội bộ;
+`400` (`INVALID_CANCELLATION`) khi payload không hợp lệ; `502` (`CANCELLATION_SEND_FAILED`)
+khi gửi SMTP thất bại. Core xử lý fail-safe nếu gửi email thất bại.
+
 ## Kiểm thử gửi hàng loạt Mailpit & toàn vẹn mã QR (Kh3.3)
 
 Để giả lập gửi hàng loạt vé qua SMTP vào Mailpit, đo độ trễ (render, SMTP, end-to-end)

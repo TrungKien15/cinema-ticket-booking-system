@@ -72,16 +72,20 @@ export function PaymentReturnPage() {
 
   if (!bookingId) {
     return (
-      <Card className="mx-auto max-w-lg">
+      <Card className="mx-auto max-w-lg rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
         <CardHeader>
-          <CardTitle>Thiếu thông tin xác minh thanh toán</CardTitle>
+          <CardTitle className="text-[#EEF0F5]">Thiếu thông tin xác minh thanh toán</CardTitle>
         </CardHeader>
         <CardContent>
-          <Alert variant="destructive" role="alert">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <Alert
+            variant="destructive"
+            role="alert"
+            className="border-rose-500/40 bg-rose-500/12 text-rose-100"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
             <div>
-              <AlertTitle>Không tìm thấy mã đơn thanh toán</AlertTitle>
-              <AlertDescription>
+              <AlertTitle className="text-rose-100">Không tìm thấy mã đơn thanh toán</AlertTitle>
+              <AlertDescription className="text-rose-200">
                 Liên kết trả về từ cổng thanh toán không hợp lệ. Bạn có thể tra cứu lại vé bằng mã
                 đặt chỗ hoặc quay lại chọn suất chiếu.
               </AlertDescription>
@@ -90,10 +94,17 @@ export function PaymentReturnPage() {
         </CardContent>
         <CardFooter className="flex flex-wrap gap-2">
           <Link to="/lookup">
-            <Button variant="outline">Tra cứu vé</Button>
+            <Button
+              variant="outline"
+              className="rounded-lg border-white/12 bg-[#1A1E28] text-[#EEF0F5] hover:bg-[#232836] hover:text-white"
+            >
+              Tra cứu vé
+            </Button>
           </Link>
           <Link to="/movies">
-            <Button>Về danh sách phim</Button>
+            <Button className="rounded-lg bg-rose-600 font-medium text-white hover:bg-rose-500">
+              Về danh sách phim
+            </Button>
           </Link>
         </CardFooter>
       </Card>
@@ -102,13 +113,13 @@ export function PaymentReturnPage() {
 
   if (isLoading) {
     return (
-      <Card className="mx-auto max-w-lg">
+      <Card className="mx-auto max-w-lg rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-600" aria-hidden="true" />
-          <p className="text-base font-semibold text-slate-900">
+          <Loader2 className="h-8 w-8 animate-spin text-slate-400" aria-hidden="true" />
+          <p className="text-base font-medium text-[#EEF0F5]">
             Đang xác minh kết quả thanh toán...
           </p>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-slate-400">
             Vui lòng không đóng trình duyệt trong khi hệ thống kiểm tra trạng thái đơn vé.
           </p>
         </CardContent>
@@ -124,27 +135,38 @@ export function PaymentReturnPage() {
         : 'Đơn đặt vé chưa được xác nhận thanh toán thành công.');
 
     return (
-      <Card className="mx-auto max-w-lg">
+      <Card className="mx-auto max-w-lg rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
         <CardHeader>
-          <CardTitle>Xác minh thanh toán không thành công</CardTitle>
+          <CardTitle className="text-[#EEF0F5]">Xác minh thanh toán không thành công</CardTitle>
         </CardHeader>
         <CardContent>
-          <Alert variant="destructive" role="alert">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <Alert
+            variant="destructive"
+            role="alert"
+            className="border-rose-500/40 bg-rose-500/12 text-rose-100"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
             <div>
-              <AlertTitle>Không thể xác nhận vé</AlertTitle>
-              <AlertDescription>{errorMsg}</AlertDescription>
+              <AlertTitle className="text-rose-100">Không thể xác nhận vé</AlertTitle>
+              <AlertDescription className="text-rose-200">{errorMsg}</AlertDescription>
             </div>
           </Alert>
         </CardContent>
         <CardFooter className="flex flex-wrap gap-2">
           {showtimeId && (
             <Link to={`/booking/${encodeURIComponent(showtimeId)}`}>
-              <Button variant="outline">Quay lại đặt vé</Button>
+              <Button
+                variant="outline"
+                className="rounded-lg border-white/12 bg-[#1A1E28] text-[#EEF0F5] hover:bg-[#232836] hover:text-white"
+              >
+                Quay lại đặt vé
+              </Button>
             </Link>
           )}
           <Link to="/lookup">
-            <Button>Tra cứu vé</Button>
+            <Button className="rounded-lg bg-rose-600 font-medium text-white hover:bg-rose-500">
+              Tra cứu vé
+            </Button>
           </Link>
         </CardFooter>
       </Card>
@@ -152,11 +174,11 @@ export function PaymentReturnPage() {
   }
 
   return (
-    <Card className="mx-auto max-w-lg">
+    <Card className="mx-auto max-w-lg rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
       <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-        <CheckCircle2 className="h-8 w-8 text-emerald-600" aria-hidden="true" />
-        <p className="text-base font-semibold text-slate-900">
-          Thanh toán thành công! Đang chuyển sang vé điện tử...
+        <CheckCircle2 className="h-8 w-8 text-emerald-400" aria-hidden="true" />
+        <p className="text-base font-medium text-[#EEF0F5]">
+          Thanh toán thành công, đang chuyển sang vé điện tử...
         </p>
       </CardContent>
     </Card>

@@ -20,6 +20,12 @@ export const router = createBrowserRouter([
     ],
   },
   {
+    path: '/staff/check-in',
+    lazy: async () => ({ Component: (await import('@/features/staff/StaffCheckInPage')).StaffCheckInPage }),
+    errorElement: <ErrorBoundary />,
+    HydrateFallback: RouteFallback,
+  },
+  {
     path: '/',
     element: <RootLayout />,
     errorElement: <ErrorBoundary />,
