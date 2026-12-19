@@ -47,3 +47,18 @@ Payload dùng schema `sendCancellationSchema` của `@cinema/shared`: `bookingId
 Phản hồi `200` kèm `data.messageId` khi SMTP đã nhận thư; `401` khi sai khóa nội bộ;
 `400` (`INVALID_CANCELLATION`) khi payload không hợp lệ; `502` (`CANCELLATION_SEND_FAILED`)
 khi gửi SMTP thất bại. Core xử lý fail-safe nếu gửi email thất bại.
+
+## Kiểm thử gửi hàng loạt Mailpit & toàn vẹn mã QR (Kh3.3)
+
+Để giả lập gửi hàng loạt vé qua SMTP vào Mailpit, đo độ trễ (render, SMTP, end-to-end)
+và kiểm tra tính toàn vẹn của ảnh `ticket-qr.png` bằng quét giải mã (`pngjs` + `jsqr`):
+
+```bash
+docker compose up -d mailpit
+npm run mail:batch-check --workspace=@cinema/notification-api
+```
+
+Có thể tùy chỉnh số lượng vé và độ song song qua biến môi trường:
+`BATCH_COUNT=30 BATCH_CONCURRENCY=5 MAILPIT_HTTP_URL=http://127.0.0.1:8025`.
+Sau khi chạy xong, mở [Mailpit](http://localhost:8025) để kiểm tra hộp thư, ảnh QR
+nhúng trực tiếp trong email và chụp ảnh minh chứng cho báo cáo đồ án.
