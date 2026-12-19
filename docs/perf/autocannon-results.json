@@ -1,0 +1,128 @@
+{
+  "generatedAt": "2026-12-17T02:50:30.660Z",
+  "environment": {
+    "nodeVersion": "v26.15.0",
+    "platform": "linux x64",
+    "seededShowtimeId": "66666666-6666-4666-8666-666666666603"
+  },
+  "allPassed": true,
+  "scenarios": [
+    {
+      "name": "Showtimes List",
+      "endpoint": "GET /api/v1/showtimes?page=1&pageSize=20",
+      "connections": 10,
+      "durationSec": 10.03,
+      "requestsTotal": 5909,
+      "rpsAverage": 590.9,
+      "latencyMs": {
+        "min": 8,
+        "average": 16.45,
+        "p50": 16,
+        "p90": 21,
+        "p95": 27,
+        "p97_5": 27,
+        "p99": 32,
+        "max": 114
+      },
+      "status2xx": 5909,
+      "status4xx": 0,
+      "status5xx": 0,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "statusCodes": {
+        "200": 5909
+      },
+      "target": "< 200ms avg/p97.5",
+      "passed": true
+    },
+    {
+      "name": "Showtime Seats",
+      "endpoint": "GET /api/v1/showtimes/66666666-6666-4666-8666-666666666603/seats",
+      "connections": 10,
+      "durationSec": 10.02,
+      "requestsTotal": 5013,
+      "rpsAverage": 501.3,
+      "latencyMs": {
+        "min": 12,
+        "average": 19.47,
+        "p50": 19,
+        "p90": 24,
+        "p95": 30,
+        "p97_5": 30,
+        "p99": 33,
+        "max": 72
+      },
+      "status2xx": 5013,
+      "status4xx": 0,
+      "status5xx": 0,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "statusCodes": {
+        "200": 5013
+      },
+      "target": "< 100ms avg/p97.5",
+      "passed": true
+    },
+    {
+      "name": "Payment Create Intent",
+      "endpoint": "POST /api/v1/payments/create-intent",
+      "connections": 5,
+      "durationSec": 1,
+      "requestsTotal": 25,
+      "rpsAverage": 25,
+      "latencyMs": {
+        "min": 3,
+        "average": 25.4,
+        "p50": 7,
+        "p90": 102,
+        "p95": 104,
+        "p97_5": 104,
+        "p99": 104,
+        "max": 104
+      },
+      "status2xx": 25,
+      "status4xx": 0,
+      "status5xx": 0,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "statusCodes": {
+        "201": 25
+      },
+      "target": "25x 2xx, 0 non-2xx",
+      "passed": true
+    },
+    {
+      "name": "Payment DoS Burst (40 req)",
+      "endpoint": "POST /api/v1/payments/create-intent",
+      "connections": 5,
+      "durationSec": 1,
+      "requestsTotal": 40,
+      "rpsAverage": 40,
+      "latencyMs": {
+        "min": 1,
+        "average": 6.15,
+        "p50": 5,
+        "p90": 16,
+        "p95": 21,
+        "p97_5": 21,
+        "p99": 21,
+        "max": 21
+      },
+      "status2xx": 30,
+      "status4xx": 10,
+      "status5xx": 0,
+      "non2xx": 10,
+      "errors": 0,
+      "timeouts": 0,
+      "statusCodes": {
+        "201": 30,
+        "429": 10
+      },
+      "target": "30x 2xx + 10x 429",
+      "passed": true
+    }
+  ]
+}

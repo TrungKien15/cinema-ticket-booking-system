@@ -9,6 +9,7 @@ import {
   createPaymentAttemptSchema,
   createPaymentIntentSchema,
   createPaymentRefundSchema,
+  parseAllowedOrigins,
   paymentAttemptParamsSchema,
   paymentRefundParamsSchema,
   PAYMENT_SERVICE_TOKEN,
@@ -28,7 +29,7 @@ import { createPaymentAttempt } from './payments/attempt.js';
 import { createPaymentIntent } from './payments/intent.js';
 import { createPaymentRefund } from './payments/refund.js';
 
-const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) => origin.trim());
+const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
 const hash = (value) => createHash('sha256').update(value).digest();
 const apiKeyHash = hash(env.INTERNAL_API_KEY);
 
@@ -161,10 +162,12 @@ const requestErrors = new Map([
 export function createApp({ serviceTokenPublicKey = env.PAYMENT_SERVICE_TOKEN_PUBLIC_KEY } = {}) {
   const publicKey = loadServiceTokenPublicKey(serviceTokenPublicKey);
   const app = express();
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(pinoHttp({
     logger,
     autoLogging: env.NODE_ENV !== 'test',
+    redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-internal-api-key"]'],
     genReqId(req, res) {
       const incoming = req.headers['x-request-id'];
       const id = typeof incoming === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(incoming)

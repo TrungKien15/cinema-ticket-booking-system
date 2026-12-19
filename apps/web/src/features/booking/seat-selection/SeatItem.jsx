@@ -1,4 +1,6 @@
+import { m } from 'motion/react';
 import { Check, Clock, Heart, Star, X } from 'lucide-react';
+import { SPRING_SNAPPY } from '@/components/motion';
 import { cn, formatCurrencyVND } from '@/lib/utils';
 
 const SEAT_TYPE_LABELS = {
@@ -51,7 +53,7 @@ export function SeatItem({ seat, isSelected = false, onToggle }) {
         : 'available';
 
   return (
-    <button
+    <m.button
       type="button"
       disabled={isDisabled}
       aria-label={ariaLabel}
@@ -61,8 +63,11 @@ export function SeatItem({ seat, isSelected = false, onToggle }) {
       data-seat-status={visualStatus}
       data-tooltip={tooltipText}
       onClick={() => !isDisabled && onToggle?.(seat)}
+      whileTap={!isDisabled ? { scale: 0.9 } : undefined}
+      animate={{ scale: isSelected ? 1.04 : 1 }}
+      transition={SPRING_SNAPPY}
       className={cn(
-        'relative inline-flex h-9 shrink-0 items-center justify-center gap-0.5 rounded-t-lg rounded-b-sm border text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1',
+        'relative inline-flex h-9 shrink-0 items-center justify-center gap-0.5 rounded-t-lg rounded-b-sm border text-[11px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1',
         isCouple ? 'w-[4.75rem] sm:w-[5.25rem]' : 'w-9 sm:w-10',
         !isDisabled &&
           'cursor-pointer md:after:pointer-events-none md:after:absolute md:after:-top-9 md:after:left-1/2 md:after:z-20 md:after:-translate-x-1/2 md:after:whitespace-nowrap md:after:rounded-md md:after:bg-slate-900 md:after:px-2 md:after:py-1 md:after:text-[11px] md:after:font-medium md:after:text-white md:after:opacity-0 md:after:shadow-md md:after:transition-opacity md:after:content-[attr(data-tooltip)] md:hover:after:opacity-100 md:focus-visible:after:opacity-100',
@@ -91,6 +96,6 @@ export function SeatItem({ seat, isSelected = false, onToggle }) {
       ) : (
         <span>{seat.seatCode}</span>
       )}
-    </button>
+    </m.button>
   );
 }

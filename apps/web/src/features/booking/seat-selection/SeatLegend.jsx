@@ -43,7 +43,7 @@ export function SeatLegend() {
   return (
     <div
       aria-label="Chú thích trạng thái ghế"
-      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-700"
+      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2.5 rounded-xl border border-white/[0.08] bg-[#11141C] px-4 py-3 text-xs font-medium text-slate-300"
     >
       {LEGEND_ITEMS.map(({ key, label, swatchClass, icon: Icon, wide }) => (
         <div key={key} className="inline-flex items-center gap-1.5">

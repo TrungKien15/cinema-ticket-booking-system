@@ -22,5 +22,12 @@ export function resolveManualChunk(id) {
     return 'vendor-icons';
   }
 
+  if (
+    normalized.includes('/node_modules/motion/') ||
+    normalized.includes('/node_modules/framer-motion/')
+  ) {
+    return 'vendor-motion';
+  }
+
   return undefined;
 }

@@ -41,8 +41,8 @@ const LazyPaymentStep = lazy(() =>
 function BookingStepFallback() {
   return (
     <div className="space-y-4 py-4">
-      <Skeleton className="h-8 w-64" />
-      <Skeleton className="h-56 w-full" />
+      <Skeleton className="h-8 w-64 bg-white/10" />
+      <Skeleton className="h-56 w-full bg-white/10" />
     </div>
   );
 }
@@ -149,9 +149,9 @@ function BookingFlowContent() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={showtime?.movieId ? `/movies/${showtime.movieId}` : '/movies'}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700 hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-white hover:underline"
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 text-slate-400" aria-hidden="true" />
           <span>Chọn suất chiếu khác</span>
         </Link>
 
@@ -161,39 +161,46 @@ function BookingFlowContent() {
               role="status"
               aria-label="Thời gian giữ ghế còn lại"
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold sm:text-sm',
+                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1 font-mono text-xs font-medium tabular-nums sm:text-sm',
                 countdown.isUrgent
-                  ? 'border-rose-300 bg-rose-50 text-rose-800'
-                  : 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                  ? 'border-rose-500/50 bg-rose-500/15 text-rose-200'
+                  : 'border-amber-400/35 bg-amber-500/10 text-amber-200'
               )}
             >
               <Timer className="h-4 w-4" aria-hidden="true" />
               <span>Giữ ghế: {countdown.formatted}</span>
             </div>
           )}
-          {showtime && <Badge variant="outline">{showtime.format}</Badge>}
+          {showtime && (
+            <Badge
+              variant="outline"
+              className="rounded-md border-white/15 bg-white/[0.05] font-normal text-slate-200"
+            >
+              {showtime.format}
+            </Badge>
+          )}
         </div>
       </div>
 
       {/* Showtime info banner */}
       {showtime && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#11141C] p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+              <h1 className="text-xl font-semibold text-[#EEF0F5] sm:text-2xl">
                 {showtime.movieTitle}
               </h1>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 sm:text-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400 tabular-nums sm:text-sm">
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
                   {showtime.cinemaName} • {showtime.roomName}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <Calendar className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                  <Calendar className="h-4 w-4 text-slate-400" aria-hidden="true" />
                   {formatDateVN(showtime.startsAt)}
                 </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
-                  <Clock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 font-mono font-medium text-[#EEF0F5]">
+                  <Clock className="h-4 w-4 text-slate-400" aria-hidden="true" />
                   {formatTimeVN(showtime.startsAt)}
                 </span>
               </div>
@@ -215,19 +222,19 @@ function BookingFlowContent() {
                 <li
                   aria-current={isCurrent ? 'step' : undefined}
                   className={cn(
-                    'flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[11px] font-medium transition-colors sm:px-3 sm:text-sm',
-                    isCurrent && 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-900 shadow-xs',
-                    isCompleted && 'border-emerald-300 bg-emerald-50 text-emerald-900',
-                    !isCurrent && !isCompleted && 'border-slate-200 bg-white text-slate-500'
+                    'flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-center text-[11px] font-medium transition-colors sm:px-3 sm:text-sm',
+                    isCurrent && 'border-rose-500/70 bg-rose-500/12 text-white',
+                    isCompleted && 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+                    !isCurrent && !isCompleted && 'border-white/[0.08] bg-[#11141C] text-slate-400'
                   )}
                 >
                   {isCompleted && (
                     <Check
-                      className="hidden h-3.5 w-3.5 shrink-0 text-emerald-700 sm:inline"
+                      className="hidden h-3.5 w-3.5 shrink-0 text-emerald-400 sm:inline"
                       aria-hidden="true"
                     />
                   )}
-                  <span className="truncate">
+                  <span className="truncate tabular-nums">
                     <span className="hidden sm:inline">{step.id}. </span>
                     {step.label}
                   </span>
@@ -242,7 +249,7 @@ function BookingFlowContent() {
                     <span
                       className={cn(
                         'h-0.5 w-2 rounded-full transition-colors sm:w-5 md:w-8',
-                        isCompleted ? 'bg-emerald-500' : 'bg-slate-200'
+                        isCompleted ? 'bg-emerald-400/70' : 'bg-white/10'
                       )}
                     />
                   </li>
