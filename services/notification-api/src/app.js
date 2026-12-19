@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { ticketRoutes } from './tickets/send-ticket.routes.js';
 import { verificationRoutes } from './verification/verify-email.routes.js';
+import { cancellationRoutes } from './cancellations/send-cancellation.routes.js';
 
 export const app = express();
 
@@ -44,7 +45,7 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.use('/api/v1/notifications', ticketRoutes, verificationRoutes);
+app.use('/api/v1/notifications', ticketRoutes, verificationRoutes, cancellationRoutes);
 
 // 404 handler
 app.use((req, res) => {
