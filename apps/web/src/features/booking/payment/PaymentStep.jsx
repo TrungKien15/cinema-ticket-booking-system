@@ -211,30 +211,34 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
       </Dialog>
 
       <div className="space-y-1">
-        <h2 id="payment-step-heading" className="text-lg font-bold text-slate-900 sm:text-xl">
+        <h2 id="payment-step-heading" className="text-lg font-semibold text-[#EEF0F5] sm:text-xl">
           Bước 4: Thanh toán giả lập
         </h2>
-        <p className="text-sm text-slate-600">
-          Chọn phương thức thanh toán và kết quả mô phỏng để hoàn tất đơn đặt vé.
+        <p className="text-sm text-slate-400">
+          Chọn phương thức thanh toán và kết quả mô phỏng để hoàn tất đơn đặt vé
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_340px]">
-        <Card>
+        <Card className="rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Wallet className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2 text-base font-semibold text-[#EEF0F5]">
+              <Wallet className="h-4 w-4 text-slate-400" aria-hidden="true" />
               <span>Phương thức thanh toán</span>
             </CardTitle>
           </CardHeader>
 
           <CardContent className="space-y-5">
             {paymentError && (
-              <Alert variant="destructive" role="alert">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <Alert
+                variant="destructive"
+                role="alert"
+                className="border-rose-500/40 bg-rose-500/12 text-rose-100"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
                 <div>
-                  <AlertTitle>Thanh toán chưa thành công</AlertTitle>
-                  <AlertDescription>{paymentError}</AlertDescription>
+                  <AlertTitle className="text-rose-100">Thanh toán chưa thành công</AlertTitle>
+                  <AlertDescription className="text-rose-200">{paymentError}</AlertDescription>
                 </div>
               </Alert>
             )}
@@ -250,8 +254,8 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
                     className={cn(
                       'flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors',
                       isSelected
-                        ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-rose-500/70 bg-rose-500/[0.08]'
+                        : 'border-white/10 bg-[#0B0D14] hover:border-white/20'
                     )}
                   >
                     <input
@@ -264,13 +268,19 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
                         setPaymentError(null);
                         setSelectedMethod(option.id);
                       }}
-                      className="mt-1 h-4 w-4 text-indigo-600 focus:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="mt-1 h-4 w-4 accent-rose-500 focus:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
                     />
                     <div className="flex flex-1 items-start gap-2.5">
-                      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
+                      <Icon
+                        className={cn(
+                          'mt-0.5 h-5 w-5 shrink-0',
+                          isSelected ? 'text-rose-400' : 'text-slate-400'
+                        )}
+                        aria-hidden="true"
+                      />
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{option.label}</p>
-                        <p className="text-xs text-slate-600">{option.description}</p>
+                        <p className="text-sm font-medium text-[#EEF0F5]">{option.label}</p>
+                        <p className="text-xs text-slate-400">{option.description}</p>
                       </div>
                     </div>
                   </label>
@@ -278,12 +288,12 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
               })}
             </div>
 
-            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#0B0D14] p-3.5">
               <label
                 htmlFor="payment-simulation-outcome"
-                className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"
+                className="flex items-center gap-1.5 text-sm font-medium text-[#EEF0F5]"
               >
-                <ShieldCheck className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-slate-400" aria-hidden="true" />
                 <span>Chế độ mô phỏng cổng thanh toán</span>
               </label>
               <select
@@ -294,26 +304,27 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
                   setPaymentError(null);
                   setSelectedOutcome(e.target.value);
                 }}
-                className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-10 w-full rounded-lg border border-white/12 bg-[#11141C] px-3 text-sm text-[#EEF0F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {SIMULATION_OUTCOME_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
+                  <option key={opt.id} value={opt.id} className="bg-[#11141C] text-[#EEF0F5]">
                     {opt.label}
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-400">
                 {SIMULATION_OUTCOME_OPTIONS.find((o) => o.id === selectedOutcome)?.description}
               </p>
             </div>
           </CardContent>
 
-          <CardFooter className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-between">
+          <CardFooter className="flex flex-col-reverse gap-2 border-t border-white/[0.08] pt-5 sm:flex-row sm:justify-between">
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
               {!isLocked && (
                 <Button
                   type="button"
                   variant="outline"
+                  className="rounded-lg border-white/12 bg-[#1A1E28] text-[#EEF0F5] hover:bg-[#232836] hover:text-white"
                   disabled={payMutation.isPending}
                   onClick={() => dispatch({ type: BOOKING_ACTIONS.PREV_STEP })}
                 >
@@ -323,7 +334,7 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
               <Button
                 type="button"
                 variant="outline"
-                className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                className="rounded-lg border-rose-500/35 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 hover:text-rose-100"
                 disabled={payMutation.isPending}
                 onClick={() => setConfirmCancelOpen(true)}
               >
@@ -333,7 +344,7 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
 
             <Button
               type="button"
-              className="w-full sm:w-auto"
+              className="w-full rounded-lg bg-rose-600 font-medium text-white tabular-nums transition-[background-color,transform] duration-150 hover:bg-rose-500 active:scale-[0.97] sm:w-auto"
               disabled={payMutation.isPending || grandTotal <= 0}
               onClick={handlePaySubmit}
             >

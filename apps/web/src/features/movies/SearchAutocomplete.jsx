@@ -17,7 +17,7 @@ function HighlightText({ text, keyword }) {
 
   return parts.map((part, idx) =>
     part.toLowerCase() === keyword.toLowerCase() ? (
-      <mark key={idx} className="rounded bg-indigo-100 px-0.5 font-semibold text-indigo-900">
+      <mark key={idx} className="rounded bg-rose-500/30 px-0.5 font-semibold text-rose-200">
         {part}
       </mark>
     ) : (
@@ -44,7 +44,7 @@ function getMatchHint(movie, keyword) {
 export function SearchAutocomplete({
   variant = 'inline',
   inputId,
-  placeholder = 'Tìm tên phim, thể loại hoặc diễn viên...',
+  placeholder = 'Tìm phim, thể loại, diễn viên',
   className,
   onNavigate,
 }) {
@@ -158,9 +158,9 @@ export function SearchAutocomplete({
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             className={cn(
-              'pl-9',
+              'rounded-lg border-white/12 bg-[#0B0D14] pl-9 text-[#EEF0F5] placeholder:text-slate-500 focus-visible:ring-rose-500',
               query ? 'pr-9' : 'pr-3',
-              isCompact && 'h-9 bg-slate-50 text-sm'
+              isCompact && 'h-9 text-sm'
             )}
           />
           {query && (
@@ -168,7 +168,7 @@ export function SearchAutocomplete({
               type="button"
               onClick={handleClear}
               aria-label="Xóa từ khóa tìm kiếm"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -176,7 +176,10 @@ export function SearchAutocomplete({
         </div>
 
         {!isCompact && (
-          <Button type="submit" className="w-full sm:w-auto">
+          <Button
+            type="submit"
+            className="w-full rounded-lg bg-rose-600 px-5 font-medium text-white hover:bg-rose-500 sm:w-auto"
+          >
             Tìm phim & lịch chiếu
           </Button>
         )}
@@ -184,26 +187,30 @@ export function SearchAutocomplete({
 
       <PopoverContent
         open={isDropdownOpen}
-        className={cn(isCompact && 'md:left-auto md:w-[340px] lg:w-[380px]')}
+        className={cn(
+          'border-white/12 bg-[#11141C] text-[#EEF0F5] shadow-xl shadow-black/40',
+          isCompact && 'md:left-auto md:w-[340px] lg:w-[380px]'
+        )}
       >
         {isWaitingDebounce || isFetching ? (
-          <div className="flex items-center gap-2 px-4 py-3 text-sm text-slate-600" role="status">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-600" aria-hidden="true" />
+          <div className="flex items-center gap-2 px-4 py-3 text-sm text-slate-300" role="status">
+            <Loader2 className="h-4 w-4 animate-spin text-rose-400" aria-hidden="true" />
             <span>Đang tìm gợi ý phim và diễn viên...</span>
           </div>
         ) : isError ? (
-          <div className="px-4 py-3 text-sm text-rose-700">
+          <div className="px-4 py-3 text-sm text-rose-300">
             Không thể tải gợi ý tìm kiếm. Vui lòng thử lại.
           </div>
         ) : suggestions.length === 0 ? (
-          <div className="px-4 py-4 text-center space-y-2">
-            <p className="text-sm text-slate-600">
+          <div className="space-y-2 px-4 py-4 text-center">
+            <p className="text-sm text-slate-300">
               Không tìm thấy phim hoặc diễn viên phù hợp với &ldquo;{trimmedQuery}&rdquo;.
             </p>
             <Button
               type="button"
               variant="link"
               size="sm"
+              className="text-rose-400 hover:text-rose-300"
               onClick={() => {
                 setOpen(false);
                 navigate('/movies');
@@ -215,7 +222,12 @@ export function SearchAutocomplete({
           </div>
         ) : (
           <div>
-            <ul id={listboxId} role="listbox" aria-label="Gợi ý phim" className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+            <ul
+              id={listboxId}
+              role="listbox"
+              aria-label="Gợi ý phim"
+              className="max-h-80 divide-y divide-white/10 overflow-y-auto"
+            >
               {suggestions.map((movie, index) => {
                 const isActive = index === activeIndex;
                 const hint = getMatchHint(movie, debouncedQuery);
@@ -233,8 +245,8 @@ export function SearchAutocomplete({
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={() => selectMovie(movie)}
                       className={cn(
-                        'flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors cursor-pointer',
-                        isActive ? 'bg-indigo-50' : 'hover:bg-slate-50'
+                        'flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left transition-colors',
+                        isActive ? 'bg-rose-500/15' : 'hover:bg-white/[0.06]'
                       )}
                     >
                       <img
@@ -244,21 +256,24 @@ export function SearchAutocomplete({
                         height={54}
                         loading="lazy"
                         decoding="async"
-                        className="h-12 w-8 shrink-0 rounded object-cover bg-slate-200"
+                        className="h-12 w-8 shrink-0 rounded bg-slate-800 object-cover"
                       />
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-slate-900">
+                          <span className="truncate text-sm font-semibold text-white">
                             <HighlightText text={movie.title} keyword={debouncedQuery} />
                           </span>
-                          <Badge variant="outline" className="shrink-0 text-[10px] px-1.5 py-0">
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 border-white/20 bg-white/10 px-1.5 py-0 text-[10px] text-slate-200"
+                          >
                             {movie.ageRating}
                           </Badge>
                         </div>
                         {hint && (
-                          <p className="flex items-center gap-1 truncate text-xs text-slate-600">
+                          <p className="flex items-center gap-1 truncate text-xs text-slate-400">
                             {hint.type === 'cast' ? (
-                              <UserCheck className="h-3 w-3 shrink-0 text-indigo-600" aria-hidden="true" />
+                              <UserCheck className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
                             ) : (
                               <Film className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
                             )}
@@ -268,7 +283,7 @@ export function SearchAutocomplete({
                           </p>
                         )}
                       </div>
-                      <span className="shrink-0 text-xs font-semibold text-indigo-700">
+                      <span className="shrink-0 font-mono text-xs font-medium text-slate-200 tabular-nums">
                         {formatCurrencyVND(movie.basePrice)}
                       </span>
                     </button>
@@ -277,7 +292,7 @@ export function SearchAutocomplete({
               })}
             </ul>
 
-            <div className="border-t border-slate-100 bg-slate-50 px-3.5 py-2 text-right">
+            <div className="border-t border-white/[0.08] bg-[#0B0D14] px-3.5 py-2 text-right">
               <button
                 type="button"
                 onClick={() => {
@@ -285,7 +300,7 @@ export function SearchAutocomplete({
                   navigate(`/movies?q=${encodeURIComponent(trimmedQuery)}`);
                   onNavigate?.();
                 }}
-                className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
+                className="cursor-pointer text-xs font-semibold text-rose-400 hover:text-rose-300 hover:underline"
               >
                 Xem tất cả kết quả cho &ldquo;{trimmedQuery}&rdquo; →
               </button>
