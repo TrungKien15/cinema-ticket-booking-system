@@ -10,8 +10,12 @@ import {
   movieQuerySchema,
   paginationSchema,
   registerSchema,
+  revenueReportQuerySchema,
+  revenueReportSchema,
   sendCancellationSchema,
   showtimeQuerySchema,
+  staffCheckInResultSchema,
+  staffCheckInSchema,
   verifyEmailSchema,
 } from '../src/index.js';
 
@@ -172,5 +176,50 @@ describe('Shared Schemas', () => {
         cancelledAt: '2026-12-19T12:30:00.000Z',
       })
     ).toThrow();
+  });
+
+  it('validates staff check-in and admin revenue report schemas', () => {
+    expect(staffCheckInSchema.parse({ bookingCode: ' CIN01 ', verificationToken: 'tok_1' })).toEqual({
+      bookingCode: 'CIN01',
+      verificationToken: 'tok_1',
+    });
+    expect(
+      staffCheckInResultSchema.parse({
+        bookingCode: 'CIN01',
+        customerName: 'Khách hàng',
+        movieTitle: 'Mai',
+        cinemaName: 'CinemaHub Q5',
+        roomName: 'Phòng 01',
+        startsAt: '2026-12-20T12:30:00.000Z',
+        format: '2D',
+        seats: ['A1'],
+        status: 'checked_in',
+        checkedInAt: '2026-12-20T12:00:00.000Z',
+      }).status
+    ).toBe('checked_in');
+
+    expect(revenueReportQuerySchema.parse({ from: '2026-12-01', to: '2026-12-19' })).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-19',
+    });
+    expect(() => revenueReportQuerySchema.parse({ from: '2026-12-20', to: '2026-12-19' })).toThrow();
+    expect(
+      revenueReportSchema.parse({
+        from: '2026-12-01',
+        to: '2026-12-19',
+        cinemaId: null,
+        summary: {
+          revenueVnd: 0,
+          ticketRevenueVnd: 0,
+          comboRevenueVnd: 0,
+          ticketsSold: 0,
+          bookingsCount: 0,
+          occupancyRate: 0,
+        },
+        byMovie: [],
+        byCinema: [],
+        occupancyByRoom: [],
+      }).summary.revenueVnd
+    ).toBe(0);
   });
 });

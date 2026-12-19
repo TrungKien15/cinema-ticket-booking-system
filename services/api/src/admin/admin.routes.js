@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { adminContextSchema, managedCinemaSchema } from '@cinema/shared';
+import { adminContextSchema, managedCinemaSchema, revenueReportQuerySchema } from '@cinema/shared';
 import { z } from 'zod';
 import { getUserProfile } from '../auth/auth.service.js';
 import { authenticate, authorize, scopeToCinema } from '../middlewares/auth.js';
-import { noStore } from '../middlewares/security.js';
+import { noStore, validateQuery } from '../middlewares/security.js';
 import { AppError, sendSuccess } from '../utils/errors.js';
 import { getManagedCinema, listManagedCinemas } from './admin.service.js';
+import { generateRevenueReport } from './admin-reports.service.js';
 import { createAdminCatalogRouter } from './admin-catalog.routes.js';
 import { createAdminShowtimesRouter } from './admin-showtimes.routes.js';
 
@@ -49,6 +50,18 @@ export function createAdminRouter() {
         return next(error);
       }
     });
+
+  router.get('/reports/revenue', validateQuery(revenueReportQuerySchema), async (req, res, next) => {
+    try {
+      const report = await generateRevenueReport({
+        user: req.user,
+        ...req.validatedQuery,
+      });
+      return sendSuccess(res, 200, report);
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   return router;
 }

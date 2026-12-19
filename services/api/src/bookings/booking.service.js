@@ -4,6 +4,7 @@ import { db } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
 import { isUuid } from '../catalog/seat-layout.js';
 import { requestPaymentIntent, submitPaymentAttempt } from './payment-client.js';
+import { signTicketVerificationToken } from './ticket-token.js';
 
 async function expireStaleBooking(trx, bookingId, now) {
   await trx('booking_seats')
@@ -326,6 +327,9 @@ export async function getBookingStatus({
     paymentIntentId: booking.payment_intent_id ?? null,
     holdExpiresAt: booking.hold_expires_at ? new Date(booking.hold_expires_at).toISOString() : null,
     paidAt: booking.paid_at ? new Date(booking.paid_at).toISOString() : null,
+    ...(['confirmed', 'checked_in'].includes(booking.status)
+      ? { verificationToken: signTicketVerificationToken(booking.id, booking.booking_code) }
+      : {}),
     seats: seatRows.map((s) => s.seat_code),
     combos: comboRows.map((c) => ({
       concessionId: c.id,

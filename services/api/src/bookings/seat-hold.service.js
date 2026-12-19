@@ -151,6 +151,7 @@ export async function holdSeats({ showtimeId, seatIds, holdToken = null, userId 
         bookingCode: booking.booking_code,
         holdToken: booking.hold_token,
         expiresAt: expiresAt.toISOString(),
+        serverTime: now.toISOString(),
         heldSeatIds: seats.map((s) => s.id),
         totalSeatAmountVnd,
       };
