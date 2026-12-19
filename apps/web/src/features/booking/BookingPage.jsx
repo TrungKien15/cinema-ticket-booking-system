@@ -1,7 +1,7 @@
-import { Suspense, lazy, useCallback, useState } from 'react';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Calendar, Clock, MapPin, Timer } from 'lucide-react';
+import { ArrowLeft, Calendar, Check, Clock, MapPin, Timer } from 'lucide-react';
 import { releaseSeats } from '@/api/bookingApi';
 import { useShowtime } from '@/api/showtimeApi';
 import { Badge } from '@/components/ui/badge';
@@ -25,17 +25,17 @@ import { SeatSelectionStep } from './seat-selection/SeatSelectionStep';
 const LazyComboSelectionStep = lazy(() =>
   import('./combo-selection/ComboSelectionStep').then((m) => ({
     default: m.ComboSelectionStep,
-  })),
+  }))
 );
 const LazyCheckoutStep = lazy(() =>
   import('./checkout/CheckoutStep').then((m) => ({
     default: m.CheckoutStep,
-  })),
+  }))
 );
 const LazyPaymentStep = lazy(() =>
   import('./payment/PaymentStep').then((m) => ({
     default: m.PaymentStep,
-  })),
+  }))
 );
 
 function BookingStepFallback() {
@@ -85,6 +85,24 @@ function BookingFlowContent() {
     onExpire: handleHoldExpire,
     clockOffsetMs: state.clockOffsetMs,
   });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') {
+      return undefined;
+    }
+
+    const originalTitle = document.title;
+    if (countdown.isActive && !countdown.isExpired) {
+      const currentStepMeta =
+        BOOKING_STEPS.find((s) => s.id === state.currentStep) || BOOKING_STEPS[0];
+      const titleSuffix = showtime?.movieTitle || 'Đặt vé';
+      document.title = `(${countdown.formatted}) ${currentStepMeta.label} — ${titleSuffix}`;
+    }
+
+    return () => {
+      document.title = originalTitle;
+    };
+  }, [countdown.formatted, countdown.isActive, countdown.isExpired, showtime?.movieTitle, state.currentStep]);
 
   const isExpiredDialogOpen = holdExpiredNow || expiredOnLoad;
 
@@ -184,27 +202,55 @@ function BookingFlowContent() {
         </section>
       )}
 
-      {/* 4-step progress indicator */}
-      <nav aria-label="Tiến trình đặt vé" className="grid grid-cols-4 gap-2">
-        {BOOKING_STEPS.map((step) => {
-          const isCurrent = state.currentStep === step.id;
-          const isCompleted = state.currentStep > step.id;
-          return (
-            <div
-              key={step.id}
-              aria-current={isCurrent ? 'step' : undefined}
-              className={cn(
-                'rounded-xl border px-3 py-2 text-center text-xs font-medium transition-colors sm:text-sm',
-                isCurrent && 'border-indigo-600 bg-indigo-50 text-indigo-900 font-semibold',
-                isCompleted && 'border-emerald-200 bg-emerald-50 text-emerald-900',
-                !isCurrent && !isCompleted && 'border-slate-200 bg-white text-slate-500'
-              )}
-            >
-              <span className="hidden sm:inline">{step.id}. </span>
-              {step.label}
-            </div>
-          );
-        })}
+      {/* 4-step connected progress indicator */}
+      <nav aria-label="Tiến trình đặt vé">
+        <ol className="flex items-center gap-1 sm:gap-2">
+          {BOOKING_STEPS.map((step, index) => {
+            const isCurrent = state.currentStep === step.id;
+            const isCompleted = state.currentStep > step.id;
+            const isLast = index === BOOKING_STEPS.length - 1;
+
+            return (
+              <Fragment key={step.id}>
+                <li
+                  aria-current={isCurrent ? 'step' : undefined}
+                  className={cn(
+                    'flex min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[11px] font-medium transition-colors sm:px-3 sm:text-sm',
+                    isCurrent && 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-900 shadow-xs',
+                    isCompleted && 'border-emerald-300 bg-emerald-50 text-emerald-900',
+                    !isCurrent && !isCompleted && 'border-slate-200 bg-white text-slate-500'
+                  )}
+                >
+                  {isCompleted && (
+                    <Check
+                      className="hidden h-3.5 w-3.5 shrink-0 text-emerald-700 sm:inline"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="truncate">
+                    <span className="hidden sm:inline">{step.id}. </span>
+                    {step.label}
+                  </span>
+                </li>
+
+                {!isLast && (
+                  <li
+                    aria-hidden="true"
+                    className="flex shrink-0 items-center"
+                    data-step-connector={isCompleted ? 'completed' : 'pending'}
+                  >
+                    <span
+                      className={cn(
+                        'h-0.5 w-2 rounded-full transition-colors sm:w-5 md:w-8',
+                        isCompleted ? 'bg-emerald-500' : 'bg-slate-200'
+                      )}
+                    />
+                  </li>
+                )}
+              </Fragment>
+            );
+          })}
+        </ol>
       </nav>
 
       {state.currentStep === 1 && (

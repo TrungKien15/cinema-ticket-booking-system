@@ -10,7 +10,12 @@ import {
   Wallet,
 } from 'lucide-react';
 import { isHoldExpiredError } from '@/api/bookingApi';
-import { generatePaymentAttemptId, usePayBooking } from '@/api/paymentApi';
+import { USE_MOCK } from '@/api/client';
+import {
+  generatePaymentAttemptId,
+  getBookingPaymentStatus,
+  usePayBooking,
+} from '@/api/paymentApi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -96,24 +101,45 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
 
       if (result.outcome === 'succeeded') {
         const resolvedCode = result.bookingCode || state.bookingCode || 'CINBOOKING';
+        const resolvedBookingId = result.bookingId || state.bookingId;
+        const accessToken = auth.isAuthenticated ? auth.accessToken : null;
+
+        let syncedTicket = null;
+        if (!USE_MOCK && resolvedBookingId) {
+          try {
+            syncedTicket = await getBookingPaymentStatus({
+              bookingId: resolvedBookingId,
+              holdToken: state.holdToken,
+              bookingCode: resolvedCode,
+              accessToken,
+            });
+          } catch {
+            // Non-blocking: webhook confirmation may still be in flight; fall back to local snapshot
+          }
+        }
+
         const snapshot = {
-          bookingId: result.bookingId || state.bookingId,
-          bookingCode: resolvedCode,
+          bookingId: resolvedBookingId,
+          bookingCode: syncedTicket?.bookingCode || resolvedCode,
           showtimeId: state.showtimeId,
-          movieTitle: showtime?.movieTitle ?? '',
-          cinemaName: showtime?.cinemaName ?? '',
-          roomName: showtime?.roomName ?? '',
-          format: showtime?.format ?? '',
-          startsAt: showtime?.startsAt ?? null,
+          movieTitle: syncedTicket?.movieTitle ?? showtime?.movieTitle ?? '',
+          cinemaName: syncedTicket?.cinemaName ?? showtime?.cinemaName ?? '',
+          roomName: syncedTicket?.roomName ?? showtime?.roomName ?? '',
+          format: syncedTicket?.format ?? showtime?.format ?? '',
+          startsAt: syncedTicket?.startsAt ?? showtime?.startsAt ?? null,
+          status: syncedTicket?.status || 'confirmed',
           seats: state.selectedSeats,
           combos: state.selectedCombos,
           customerInfo: state.customerInfo,
           seatTotal,
           comboTotal,
-          grandTotal: result.amountVnd || grandTotal,
+          grandTotal: syncedTicket?.totalAmountVnd || result.amountVnd || grandTotal,
           paymentMethod: result.method || selectedMethod,
           transactionCode: result.transactionCode || state.transactionCode,
-          paidAt: new Date().toISOString(),
+          paidAt: syncedTicket?.paidAt || new Date().toISOString(),
+          ...(syncedTicket?.verificationToken
+            ? { verificationToken: syncedTicket.verificationToken }
+            : {}),
         };
 
         try {
@@ -153,6 +179,9 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
   };
 
   const handleConfirmCancel = async () => {
+    if (payMutation.isPending) {
+      return;
+    }
     setConfirmCancelOpen(false);
     await onCancelSession?.();
   };
@@ -230,11 +259,12 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
                       name="paymentMethod"
                       value={option.id}
                       checked={isSelected}
+                      disabled={payMutation.isPending}
                       onChange={() => {
                         setPaymentError(null);
                         setSelectedMethod(option.id);
                       }}
-                      className="mt-1 h-4 w-4 text-indigo-600 focus:ring-indigo-600"
+                      className="mt-1 h-4 w-4 text-indigo-600 focus:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
                     />
                     <div className="flex flex-1 items-start gap-2.5">
                       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
@@ -259,11 +289,12 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
               <select
                 id="payment-simulation-outcome"
                 value={selectedOutcome}
+                disabled={payMutation.isPending}
                 onChange={(e) => {
                   setPaymentError(null);
                   setSelectedOutcome(e.target.value);
                 }}
-                className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {SIMULATION_OUTCOME_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>

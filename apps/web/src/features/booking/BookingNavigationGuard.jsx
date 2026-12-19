@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,10 +53,26 @@ function DataRouterNavigationBlocker({ shouldBlock, onConfirmLeave }) {
 }
 
 /**
- * Only attaches useBlocker when mounted inside a Data Router (createBrowserRouter / createMemoryRouter),
- * avoiding runtime errors in standalone component tests using MemoryRouter.
+ * Guards both in-app SPA navigation (useBlocker when inside Data Router)
+ * and external browser unload / tab close (beforeunload) while holding seats.
  */
 export function BookingNavigationGuard({ shouldBlock, onConfirmLeave }) {
+  useEffect(() => {
+    if (!shouldBlock || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const handleBeforeUnload = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [shouldBlock]);
+
   const dataRouterCtx = useContext(UNSAFE_DataRouterContext);
   if (!dataRouterCtx) {
     return null;

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { DoorOpen, LogOut } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScreenIndicator } from './ScreenIndicator';
 import { SeatItem } from './SeatItem';
@@ -61,9 +62,23 @@ export function SeatMap({
           style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
         >
           <div className="mx-auto min-w-[540px] max-w-3xl">
+            <div
+              aria-hidden="true"
+              className="mb-2 flex items-center justify-between px-2 text-[11px] font-semibold text-emerald-800"
+            >
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5">
+                <LogOut className="h-3 w-3" />
+                <span>Lối thoát hiểm (EXIT)</span>
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5">
+                <LogOut className="h-3 w-3" />
+                <span>Lối thoát hiểm (EXIT)</span>
+              </span>
+            </div>
+
             <ScreenIndicator roomName={roomName} />
 
-            <div role="group" aria-label="Sơ đồ ghế phòng chiếu" className="space-y-2">
+            <div role="group" aria-label="Sơ đồ ghế phòng chiếu" className="space-y-2 pt-5">
               {rows.map(({ rowLabel, seats: rowSeats }) => (
                 <div key={rowLabel} className="flex items-center justify-center gap-1.5">
                   <span
@@ -102,6 +117,16 @@ export function SeatMap({
                   </span>
                 </div>
               ))}
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="mt-5 flex items-center justify-end border-t border-dashed border-slate-200 pt-3 pr-2"
+            >
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                <DoorOpen className="h-3.5 w-3.5 text-indigo-600" />
+                <span>Cửa vào / Lối ra</span>
+              </span>
             </div>
           </div>
         </div>

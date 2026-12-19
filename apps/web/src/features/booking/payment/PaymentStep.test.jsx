@@ -304,4 +304,19 @@ describe('PaymentStep & PaymentReturnPage (Ng3.2)', () => {
     expect(screen.getByText('CINRET01')).toBeInTheDocument();
     expect(window.sessionStorage.getItem(getBookingStorageKey(SHOWTIME_ID))).toBeNull();
   });
+
+  it('disables payment method radios, outcome select, and cancel button while payment is pending', () => {
+    paymentApi.usePayBooking.mockReturnValue({
+      isPending: true,
+      mutateAsync: vi.fn(),
+    });
+
+    renderPaymentStep();
+
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).toBeDisabled();
+    }
+    expect(screen.getByLabelText(/Chế độ mô phỏng cổng thanh toán/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Hủy phiên & chọn lại/i })).toBeDisabled();
+  });
 });
