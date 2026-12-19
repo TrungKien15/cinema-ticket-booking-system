@@ -26,6 +26,8 @@ Dịch vụ backend chính của hệ thống **Cinema Ticket Booking System** c
 - **Movies & Genres (`/api/v1`):** `GET /genres`, `GET /movies`, `GET /movies/search`, `GET /movies/:movieIdOrSlug`, `POST /movies` (Admin), `PATCH /movies/:movieId` (Admin)
 - **Showtimes & Combos (`/api/v1`):** `GET /showtimes`, `GET /showtimes/:showtimeId`, `GET /showtimes/:showtimeId/seats`, `GET /combos`, `POST /showtimes` (Admin/Manager), `PATCH /showtimes/:showtimeId` (Admin/Manager)
 - **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /` (checkout + tạo Payment Intent Ed25519), `GET /:bookingId`, `POST /:bookingId/pay` (giả lập thanh toán S2S), `POST /:bookingId/cancel` (hủy vé & hoàn tiền), `POST /cancel-by-code` (hủy vé bằng mã đặt chỗ + email), `POST /lookup`
+- **Staff Check-in (`/api/v1/staff`):** `POST /check-in` (soát vé QR/mã đặt chỗ theo phạm vi rạp, chống giả mạo HMAC & IDOR)
+- **Admin (`/api/v1/admin`):** `GET /context`, `GET /cinemas/:cinemaId`, `GET/POST/PATCH /movies|/rooms|/pricing|/showtimes`, `GET /reports/revenue` (thống kê doanh thu & tỷ lệ lấp đầy)
 - **Webhooks (`/api/v1/webhooks`):** `POST /payment` (HMAC-SHA256 + anti-replay 5 phút + idempotent `eventId`)
 
 Webhook thanh toán thành công xác nhận đơn khi đơn còn `pending` và Core đặt được ghế đang giữ cho đơn đó. Nếu ghế đã nhả, Core lưu lý do và số tiền cần đối soát vào `processed_webhook_events`, rồi trả HTTP `200` với `reconciliationRequired: true`. Gửi lại cùng `eventId` trả kết quả đối soát đã ghi và không gửi vé.

@@ -34,6 +34,8 @@ import {
   paymentWebhookEventSchema,
   registerSchema,
   releaseSeatsSchema,
+  revenueReportQuerySchema,
+  revenueReportSchema,
   roomCreateSchema,
   seatLayoutUpdateSchema,
   showtimeCreateSchema,
@@ -43,6 +45,8 @@ import {
   schedulingQuerySchema,
   schedulingUpdateSchema,
   scheduledShowtimeSchema,
+  staffCheckInResultSchema,
+  staffCheckInSchema,
   verifyEmailSchema,
 } from '@cinema/shared';
 import { z } from 'zod';
@@ -618,6 +622,39 @@ for (const resource of [
     });
   }
 }
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/reports/revenue',
+  tags: ['Administration'],
+  summary: 'Thống kê doanh thu theo phim, cụm rạp và tỷ lệ lấp đầy phòng chiếu (Admin/Manager)',
+  security: [{ BearerAuth: [] }],
+  request: { query: revenueReportQuerySchema },
+  responses: {
+    200: ok('Báo cáo doanh thu trong khoảng thời gian yêu cầu', revenueReportSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Thiếu quyền quản trị'),
+    404: err('Cụm rạp không tồn tại hoặc ngoài phạm vi quản lý'),
+    422: err('Khoảng thời gian hoặc tham số lọc không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/staff/check-in',
+  tags: ['Bookings'],
+  summary: 'Nhân viên soát vé điện tử bằng mã QR hoặc mã đặt chỗ (Staff/Manager/Admin)',
+  security: [{ BearerAuth: [] }],
+  request: { body: { required: true, content: json(staffCheckInSchema) } },
+  responses: {
+    200: ok('Xác nhận soát vé thành công', staffCheckInResultSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Tài khoản bị khóa hoặc thiếu quyền soát vé'),
+    404: err('Không tìm thấy vé tại rạp được phân công'),
+    409: err('Vé đã soát trước đó, chưa thanh toán, đã hủy/hết hạn hoặc suất chiếu không hợp lệ'),
+    422: err('Mã QR không hợp lệ hoặc bị giả mạo'),
+  },
+});
 
 export const openApiDocument = new OpenApiGeneratorV31(registry.definitions).generateDocument({
   openapi: '3.1.0',
