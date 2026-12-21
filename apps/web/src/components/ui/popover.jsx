@@ -34,7 +34,7 @@ export function PopoverContent({ open, className, children, ...props }) {
   return (
     <div
       className={cn(
-        'absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-lg',
+        'absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-white/10 bg-[#11141C] text-[#EEF0F5] shadow-2xl',
         className
       )}
       {...props}
