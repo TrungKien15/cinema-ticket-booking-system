@@ -93,7 +93,7 @@ function CatalogTable({ resource, config }) {
           onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
         {resource === 'rooms' && (
           <Link to={`/admin/rooms/${row.id}/seats`} aria-label={`Sơ đồ ghế ${row.name}`}
-            className="inline-flex h-8 items-center rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+            className="inline-flex h-8 items-center rounded-md border border-white/12 px-3 text-sm font-medium hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-rose-500">
             Sơ đồ ghế
           </Link>
         )}
@@ -111,7 +111,7 @@ function CatalogTable({ resource, config }) {
           </Button>
         )}
       </div>
-      {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
+      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
       <form role="search" aria-label={`Lọc ${config.title.toLocaleLowerCase('vi')}`} className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();

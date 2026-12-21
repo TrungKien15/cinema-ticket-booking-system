@@ -15,16 +15,16 @@ export function AdminOverview() {
     <>
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Tổng quan</h1>
-        <p className="mt-2 text-sm text-slate-600">{manager ? 'Phạm vi rạp được phân công cho bạn.' : 'Toàn hệ thống'}</p>
+        <p className="mt-2 text-sm text-slate-400">{manager ? 'Phạm vi rạp được phân công cho bạn.' : 'Toàn hệ thống'}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="p-5"><p className="text-sm text-slate-600">{manager ? 'Rạp được phân công' : 'Tổng số cụm rạp'}</p><p className="mt-2 text-3xl font-bold">{cinemas.length}</p></Card>
-        <Card className="p-5"><p className="text-sm text-slate-600">Rạp đang hoạt động</p><p className="mt-2 text-3xl font-bold">{cinemas.filter((cinema) => cinema.isActive).length}</p></Card>
+        <Card className="p-5"><p className="text-sm text-slate-400">{manager ? 'Rạp được phân công' : 'Tổng số cụm rạp'}</p><p className="mt-2 text-3xl font-bold">{cinemas.length}</p></Card>
+        <Card className="p-5"><p className="text-sm text-slate-400">Rạp đang hoạt động</p><p className="mt-2 text-3xl font-bold">{cinemas.filter((cinema) => cinema.isActive).length}</p></Card>
       </div>
       <Card className="space-y-3 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">{manager ? 'Quản lý rạp của bạn' : 'Quản lý cụm rạp'}</h2>
-        <p className="text-sm text-slate-600">{manager ? cinemas[0]?.name ?? 'Chưa tìm thấy thông tin rạp được phân công.' : 'Xem thông tin và trạng thái hoạt động của các rạp trong hệ thống.'}</p>
-        <Link to="/admin/cinemas" className="inline-block text-sm font-semibold text-indigo-700 underline-offset-4 hover:underline">Xem thông tin rạp →</Link>
+        <p className="text-sm text-slate-400">{manager ? cinemas[0]?.name ?? 'Chưa tìm thấy thông tin rạp được phân công.' : 'Xem thông tin và trạng thái hoạt động của các rạp trong hệ thống.'}</p>
+        <Link to="/admin/cinemas" className="inline-block text-sm font-semibold text-rose-400 underline-offset-4 hover:underline">Xem thông tin rạp →</Link>
       </Card>
     </>
   );
@@ -54,16 +54,16 @@ export function AdminCinemas() {
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{admin ? 'Cụm rạp' : 'Rạp của tôi'}</h1>
         {admin && <Button onClick={() => { setNotice(''); setCreating(true); }}>Thêm cụm rạp</Button>}
       </div>
-      {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-      {cinemas.length === 0 && <p className="text-slate-600">Chưa có rạp trong phạm vi quản lý.</p>}
+      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
+      {cinemas.length === 0 && <p className="text-slate-400">Chưa có rạp trong phạm vi quản lý.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {cinemas.map((cinema) => (
           <Card key={cinema.id} className="space-y-3 p-5 sm:p-6">
             <Badge variant={cinema.isActive ? 'success' : 'secondary'}>{cinema.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</Badge>
             <h2 className="text-lg font-semibold">{cinema.name}</h2>
-            <p className="text-sm leading-6 text-slate-600">{cinema.address}</p>
-            <p className="text-sm text-slate-600">{cinema.city}</p>
-            <Link to={`/admin/cinemas/${cinema.id}`} className="inline-block text-sm font-semibold text-indigo-700 hover:underline">Xem chi tiết →</Link>
+            <p className="text-sm leading-6 text-slate-400">{cinema.address}</p>
+            <p className="text-sm text-slate-400">{cinema.city}</p>
+            <Link to={`/admin/cinemas/${cinema.id}`} className="inline-block text-sm font-semibold text-rose-400 hover:underline">Xem chi tiết →</Link>
           </Card>
         ))}
       </div>
@@ -87,13 +87,13 @@ export function AdminCinema() {
   const cinema = result.data;
   return (
     <>
-      <Link to="/admin/cinemas" className="text-sm font-medium text-indigo-700 hover:underline">← Danh sách rạp</Link>
+      <Link to="/admin/cinemas" className="text-sm font-medium text-rose-400 hover:underline">← Danh sách rạp</Link>
       <h1 className="text-2xl font-bold sm:text-3xl">{cinema.name}</h1>
       <Card className="space-y-4 p-5 sm:p-6">
         <Badge variant={cinema.isActive ? 'success' : 'secondary'}>{cinema.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</Badge>
         <dl className="space-y-4">
-          <div><dt className="text-sm text-slate-600">Địa chỉ</dt><dd className="mt-1">{cinema.address}</dd></div>
-          <div><dt className="text-sm text-slate-600">Thành phố</dt><dd className="mt-1">{cinema.city}</dd></div>
+          <div><dt className="text-sm text-slate-400">Địa chỉ</dt><dd className="mt-1">{cinema.address}</dd></div>
+          <div><dt className="text-sm text-slate-400">Thành phố</dt><dd className="mt-1">{cinema.city}</dd></div>
         </dl>
       </Card>
     </>
