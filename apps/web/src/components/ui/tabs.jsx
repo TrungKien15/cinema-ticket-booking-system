@@ -26,7 +26,7 @@ export function TabsList({ className, ...props }) {
     <div
       role="tablist"
       className={cn(
-        'inline-flex items-center justify-center rounded-xl bg-slate-100 p-1 text-slate-600',
+        'inline-flex items-center justify-center rounded-xl bg-white/[0.05] p-1 text-slate-400',
         className
       )}
       {...props}
@@ -46,10 +46,10 @@ export function TabsTrigger({ value, className, children, ...props }) {
       data-state={isSelected ? 'active' : 'inactive'}
       onClick={() => ctx?.setActiveValue(value)}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600',
+        'inline-flex items-center justify-center whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500',
         isSelected
-          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-          : 'text-slate-600 hover:text-slate-900',
+          ? 'bg-white/[0.08] text-white shadow-xs font-semibold'
+          : 'text-slate-400 hover:text-slate-100',
         className
       )}
       {...props}

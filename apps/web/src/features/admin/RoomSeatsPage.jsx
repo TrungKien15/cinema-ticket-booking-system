@@ -16,9 +16,9 @@ const TOOLS = [
 ];
 
 const SEAT_STYLES = {
-  standard: 'border-slate-300 bg-white text-slate-700',
-  vip: 'border-amber-400 bg-amber-100 text-amber-900',
-  couple: 'border-pink-400 bg-pink-100 text-pink-900',
+  standard: 'border-white/15 bg-[#1A1E28] text-slate-200',
+  vip: 'border-amber-400/60 bg-amber-400/15 text-amber-200',
+  couple: 'border-pink-400/60 bg-pink-500/15 text-pink-200',
 };
 
 function applyTool(seat, tool) {
@@ -104,10 +104,10 @@ export function RoomSeatsPage() {
 
   return (
     <>
-      <Link to="/admin/catalog/rooms" className="text-sm font-medium text-indigo-700 hover:underline">← Danh sách phòng chiếu</Link>
+      <Link to="/admin/catalog/rooms" className="text-sm font-medium text-rose-400 hover:underline">← Danh sách phòng chiếu</Link>
       <div>
         <h1 className="text-2xl font-bold sm:text-3xl">Sơ đồ ghế · {room.name}</h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-slate-400">
           {cinema.name} · {room.format} · {room.totalRows} hàng × {room.totalCols} ghế
         </p>
       </div>
@@ -119,8 +119,8 @@ export function RoomSeatsPage() {
             <div className="flex flex-wrap gap-2">
               {TOOLS.map((option) => (
                 <label key={option.value} className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600',
-                  tool === option.value ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 hover:bg-slate-50'
+                  'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-rose-500',
+                  tool === option.value ? 'border-rose-500 bg-rose-500/10 text-rose-400' : 'border-white/12 hover:bg-white/[0.05]'
                 )}>
                   <input type="radio" name="seat-tool" value={option.value} checked={tool === option.value}
                     onChange={() => setTool(option.value)} className="sr-only" />
@@ -131,13 +131,13 @@ export function RoomSeatsPage() {
           </fieldset>
         </Card>
       ) : (
-        <p className="text-sm text-slate-600">Chỉ quản trị viên được chỉnh sửa sơ đồ ghế. Bạn đang xem ở chế độ chỉ đọc.</p>
+        <p className="text-sm text-slate-400">Chỉ quản trị viên được chỉnh sửa sơ đồ ghế. Bạn đang xem ở chế độ chỉ đọc.</p>
       )}
 
       <Card className="space-y-5 p-4 sm:p-6">
         <div className="mx-auto w-full max-w-md">
-          <div className="h-1.5 rounded-full bg-slate-300" />
-          <p className="mt-1 text-center text-xs uppercase tracking-widest text-slate-500">Màn hình</p>
+          <div className="h-1.5 rounded-full bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+          <p className="mt-1 text-center text-xs uppercase tracking-widest text-slate-400">Màn hình</p>
         </div>
         <div className="overflow-x-auto pb-2">
           <div role="grid" aria-label={`Sơ đồ ghế ${room.name}`} className="mx-auto w-max space-y-1.5">
@@ -146,10 +146,10 @@ export function RoomSeatsPage() {
                 <div role="rowheader" className="w-8 shrink-0">
                   {canEdit ? (
                     <button type="button" onClick={() => paint(rowSeats)} aria-label={`Áp dụng cho cả hàng ${label}`}
-                      className="h-8 w-8 cursor-pointer rounded-md text-sm font-semibold text-slate-600 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600">
+                      className="h-8 w-8 cursor-pointer rounded-md text-sm font-semibold text-slate-400 hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-rose-500">
                       {label}
                     </button>
-                  ) : <span className="block text-center text-sm font-semibold text-slate-600">{label}</span>}
+                  ) : <span className="block text-center text-sm font-semibold text-slate-400">{label}</span>}
                 </div>
                 {rowSeats.map((seat) => (
                   <div role="gridcell" key={seat.seatCode}>
@@ -157,9 +157,9 @@ export function RoomSeatsPage() {
                       aria-label={describeSeat(seat)} title={describeSeat(seat)}
                       data-seat-type={seat.seatType} data-active={seat.isActive}
                       className={cn(
-                        'grid h-8 w-8 place-items-center rounded-md border text-[11px] font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 enabled:cursor-pointer enabled:hover:brightness-95',
-                        seat.isActive ? SEAT_STYLES[seat.seatType] : 'border-dashed border-slate-300 bg-slate-100 text-slate-400',
-                        changedCodes.has(seat.seatCode) && 'ring-2 ring-indigo-500 ring-offset-1'
+                        'grid h-8 w-8 place-items-center rounded-md border text-[11px] font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-rose-500 enabled:cursor-pointer enabled:hover:brightness-95',
+                        seat.isActive ? SEAT_STYLES[seat.seatType] : 'border-dashed border-white/15 bg-white/[0.02] text-slate-500',
+                        changedCodes.has(seat.seatCode) && 'ring-2 ring-rose-500 ring-offset-1 ring-offset-[#11141C]'
                       )}>
                       {seat.isActive ? seat.seatNumber : <Ban className="h-3.5 w-3.5" aria-hidden="true" />}
                     </button>
@@ -169,11 +169,11 @@ export function RoomSeatsPage() {
             ))}
           </div>
         </div>
-        <ul aria-label="Thống kê ghế" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 pt-4 text-sm">
+        <ul aria-label="Thống kê ghế" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-white/[0.08] pt-4 text-sm">
           {TOOLS.map((option) => (
             <li key={option.value} className="flex items-center gap-2">
               <span aria-hidden="true" className={cn('h-4 w-4 rounded border',
-                option.value === 'inactive' ? 'border-dashed border-slate-300 bg-slate-100' : SEAT_STYLES[option.value])} />
+                option.value === 'inactive' ? 'border-dashed border-white/15 bg-white/[0.02]' : SEAT_STYLES[option.value])} />
               {option.label}: <span className="font-semibold tabular-nums">{counts[option.value] ?? 0}</span>
             </li>
           ))}
@@ -184,11 +184,11 @@ export function RoomSeatsPage() {
         <div className="flex flex-wrap items-center justify-end gap-3">
           {message && (
             <p role={message.tone === 'error' ? 'alert' : 'status'}
-              className={cn('mr-auto text-sm', message.tone === 'error' ? 'text-rose-700' : 'text-emerald-800')}>
+              className={cn('mr-auto text-sm', message.tone === 'error' ? 'text-rose-300' : 'text-emerald-300')}>
               {message.text}
             </p>
           )}
-          {changed.length > 0 && <p className="text-sm text-slate-600">{changed.length} ghế chưa lưu</p>}
+          {changed.length > 0 && <p className="text-sm text-slate-400">{changed.length} ghế chưa lưu</p>}
           <Button variant="outline" onClick={() => { setEdits({}); setMessage(null); }} disabled={saving || changed.length === 0}>Hoàn tác</Button>
           <Button onClick={save} disabled={saving || changed.length === 0}>{saving ? 'Đang lưu…' : 'Lưu sơ đồ ghế'}</Button>
         </div>

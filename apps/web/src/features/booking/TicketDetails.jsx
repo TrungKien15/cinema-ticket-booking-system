@@ -15,8 +15,8 @@ const bookingStatuses = {
 function TicketField({ label, children }) {
   return (
     <div className="min-w-0 space-y-1">
-      <dt className="text-sm text-slate-600">{label}</dt>
-      <dd className="break-words text-base font-medium text-slate-900">{children}</dd>
+      <dt className="text-sm text-slate-400">{label}</dt>
+      <dd className="break-words text-base font-medium text-[#EEF0F5]">{children}</dd>
     </div>
   );
 }
@@ -32,11 +32,11 @@ export function TicketDetails({ ticket }) {
       data-ticket-printable={canPrint || undefined}
       className={cn(!canPrint && 'print:hidden')}
     >
-      <Card className="overflow-hidden print:break-inside-avoid print:border-slate-400 print:shadow-none">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:px-7">
+      <Card className="overflow-hidden print:break-inside-avoid print:border-slate-400 print:shadow-none print:**:border-slate-300 print:**:text-slate-900">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] px-5 py-5 sm:px-7">
           <div className="space-y-1">
-            <p className="hidden text-sm text-slate-600 print:block">Vé điện tử Cinema Booking</p>
-            <h2 id="ticket-movie-title" className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            <p className="hidden text-sm text-slate-400 print:block">Vé điện tử Cinema Booking</p>
+            <h2 id="ticket-movie-title" className="break-words text-xl font-bold tracking-tight text-[#EEF0F5] sm:text-2xl">
               {ticket.movieTitle}
             </h2>
           </div>
@@ -47,14 +47,14 @@ export function TicketDetails({ ticket }) {
 
         <dl className="grid gap-x-6 gap-y-5 p-5 sm:grid-cols-2 sm:p-7 print:grid-cols-2">
           <TicketField label="Mã đặt chỗ">
-            <span className="font-mono text-lg font-bold text-indigo-700 print:text-black">{ticket.bookingCode}</span>
+            <span className="font-mono text-lg font-bold text-rose-400 print:text-black">{ticket.bookingCode}</span>
           </TicketField>
           <TicketField label="Suất chiếu">
             {formatDateTimeVN(ticket.startsAt)} · {ticket.format}
           </TicketField>
           <TicketField label="Rạp">
             {ticket.cinemaName}
-            <span className="block text-sm font-normal text-slate-600">{ticket.cinemaAddress}</span>
+            <span className="block text-sm font-normal text-slate-400">{ticket.cinemaAddress}</span>
           </TicketField>
           <TicketField label="Phòng chiếu">{ticket.roomName}</TicketField>
           <TicketField label="Ghế">{ticket.seats.join(', ') || 'Chưa có ghế'}</TicketField>
@@ -65,9 +65,9 @@ export function TicketDetails({ ticket }) {
         </dl>
 
         {(ticket.showtimeCancelled || canPrint) && (
-          <div className="border-t border-slate-200 px-5 py-4 sm:px-7 print:hidden">
+          <div className="border-t border-white/[0.08] px-5 py-4 sm:px-7 print:hidden">
             {ticket.showtimeCancelled ? (
-              <p className="text-sm font-medium text-rose-700">Suất chiếu đã hủy.</p>
+              <p className="text-sm font-medium text-rose-300">Suất chiếu đã hủy.</p>
             ) : (
               <Button variant="outline" className="h-11 w-full sm:w-auto" onClick={() => window.print()}>
                 <Printer className="size-4" aria-hidden="true" />

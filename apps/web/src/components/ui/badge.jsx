@@ -1,12 +1,12 @@
 import { cn } from '@/lib/utils';
 
 const BADGE_VARIANTS = {
-  default: 'border-transparent bg-indigo-600 text-white',
-  secondary: 'border-transparent bg-slate-100 text-slate-800',
-  outline: 'border-slate-300 text-slate-800 bg-white',
+  default: 'border-transparent bg-rose-600 text-white',
+  secondary: 'border-transparent bg-white/[0.08] text-slate-300',
+  outline: 'border-white/15 text-slate-200 bg-transparent',
   destructive: 'border-transparent bg-rose-600 text-white',
-  accent: 'border-transparent bg-amber-100 text-amber-900',
-  success: 'border-transparent bg-emerald-100 text-emerald-900',
+  accent: 'border-amber-400/25 bg-amber-400/10 text-amber-300',
+  success: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
 };
 
 export function Badge({ className, variant = 'default', ...props }) {

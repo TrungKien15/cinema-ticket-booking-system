@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 export function DataTable({ caption, columns, rows, meta, onPageChange, isLoading, error, onRetry }) {
   const unavailable = isLoading || error;
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11141C]">
       <Table aria-label={caption} aria-busy={Boolean(isLoading)}>
         <TableHeader><TableRow>{columns.map((column) => <TableHead key={column.key}>{column.label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>
@@ -21,7 +21,7 @@ export function DataTable({ caption, columns, rows, meta, onPageChange, isLoadin
           ))}
         </TableBody>
       </Table>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] px-4 py-3 text-sm text-slate-400">
         <p aria-live="polite">{unavailable ? 'Đang cập nhật dữ liệu' : `${meta.total} kết quả · Trang ${meta.page}/${Math.max(1, meta.totalPages)}`}</p>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" disabled={Boolean(unavailable) || meta.page <= 1} onClick={() => onPageChange(meta.page - 1)}>Trang trước</Button>
