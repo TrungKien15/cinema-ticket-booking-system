@@ -15,6 +15,7 @@ const { state, mockDb, mockAuthService } = vi.hoisted(() => {
     bookings: [],
     bookingSeats: [],
     profileById: new Map(),
+    forUpdateCalls: [],
   };
 
   function makeQuery(rawTable) {
@@ -39,7 +40,10 @@ const { state, mockDb, mockAuthService } = vi.hoisted(() => {
         else if (arg2 !== undefined) criteria[arg1] = arg2;
         return builder;
       },
-      forUpdate() { return builder; },
+      forUpdate(...args) {
+        store.forUpdateCalls.push(args);
+        return builder;
+      },
       orderBy() { return builder; },
       select() { return builder; },
       async first() {
@@ -88,6 +92,7 @@ describe('POST /api/v1/staff/check-in', () => {
   let customerToken;
 
   beforeEach(async () => {
+    state.forUpdateCalls = [];
     vi.clearAllMocks();
     app = createApp({ enableRateLimit: false });
 
@@ -146,6 +151,7 @@ describe('POST /api/v1/staff/check-in', () => {
       status: 'checked_in',
     });
     expect(state.bookings[0].checked_in_by).toBe(STAFF_ID);
+    expect(state.forUpdateCalls).toEqual([['b']]);
 
     // Second check-in returns 409 ALREADY_CHECKED_IN with checkedInAt timestamp
     const second = await request(app)

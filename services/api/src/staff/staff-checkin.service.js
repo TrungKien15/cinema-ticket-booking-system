@@ -22,7 +22,7 @@ export async function checkInBooking({ bookingCode, verificationToken = null, st
       .join('cinemas as c', 'c.id', 'b.cinema_id')
       .leftJoin('users as u', 'u.id', 'b.user_id')
       .where('b.booking_code', bookingCode)
-      .forUpdate()
+      .forUpdate('b')
       .first(
         'b.id',
         'b.booking_code',
