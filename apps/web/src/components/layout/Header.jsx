@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Film, Menu, Search, Ticket, User, X } from 'lucide-react';
+import { Film, LogOut, Menu, Search, Ticket, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SearchAutocomplete } from '@/features/movies/SearchAutocomplete';
 import { cn } from '@/lib/utils';
@@ -11,35 +11,44 @@ const NAV_ITEMS = [
   { to: '/lookup', label: 'Tra cứu vé', icon: Ticket },
 ];
 
-function HeaderAccount({ isSignedIn, compact = false, onClick }) {
+function HeaderAccount({ isSignedIn, compact = false, signingOut = false, onSignOut, onClick }) {
   const className = cn(
-    'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 font-medium transition-colors',
+    'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/12 bg-[#1A1E28] px-3 font-medium text-slate-100 transition-colors hover:bg-[#232836] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11]',
     compact ? 'h-9 text-sm' : 'h-10 w-full text-sm'
   );
 
   return isSignedIn ? (
-    <span className={cn(className, 'border border-emerald-500/25 bg-emerald-500/10 text-emerald-300')}>
-      <User className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>Đã đăng nhập</span>
-    </span>
-  ) : (
-    <Link
-      to="/login"
-      onClick={onClick}
-      className={cn(
-        className,
-        'border border-white/12 bg-[#1A1E28] text-slate-100 hover:bg-[#232836] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11]'
-      )}
+    <button
+      type="button"
+      onClick={onSignOut}
+      disabled={signingOut}
+      className={cn(className, 'cursor-pointer disabled:cursor-wait disabled:opacity-70')}
     >
+      <LogOut className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+      <span>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+    </button>
+  ) : (
+    <Link to="/login" onClick={onClick} className={className}>
       <User className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
       <span>Đăng nhập</span>
     </Link>
   );
 }
 
-export function Header({ isSignedIn = false }) {
+export function Header({ isSignedIn = false, onSignOut }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    setMobileMenuOpen(false);
+    try {
+      await onSignOut?.();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const closeMobilePanels = () => {
     setMobileSearchOpen(false);
@@ -105,7 +114,12 @@ export function Header({ isSignedIn = false }) {
           </Button>
 
           <div className="hidden md:block">
-            <HeaderAccount isSignedIn={isSignedIn} compact />
+            <HeaderAccount
+              isSignedIn={isSignedIn}
+              compact
+              signingOut={signingOut}
+              onSignOut={handleSignOut}
+            />
           </div>
 
           <Button
@@ -168,6 +182,8 @@ export function Header({ isSignedIn = false }) {
           <div className="border-t border-white/[0.08] pt-2">
             <HeaderAccount
               isSignedIn={isSignedIn}
+              signingOut={signingOut}
+              onSignOut={handleSignOut}
               onClick={() => setMobileMenuOpen(false)}
             />
           </div>

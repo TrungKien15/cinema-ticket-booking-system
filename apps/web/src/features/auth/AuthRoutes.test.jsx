@@ -51,12 +51,29 @@ describe('Authentication routes', () => {
     refreshMock.mockResolvedValueOnce(reply(200, { success: true, data: { accessToken: 'returning-session' } }));
     await openPage('/');
 
-    expect(await screen.findByText('Đã đăng nhập')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
     expect(refreshMock).toHaveBeenCalledExactlyOnceWith(expect.stringMatching('/auth/refresh$'), expect.objectContaining({
       method: 'POST',
       credentials: 'include',
     }));
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('signs out from the header and returns to the home page', async () => {
+    refreshMock.mockResolvedValueOnce(reply(200, { success: true, data: { accessToken: 'returning-session' } }));
+    fetchMock.mockImplementation(async (url) => url.endsWith('/auth/logout')
+      ? reply(200, { success: true, data: { loggedOut: true } })
+      : reply(404, { success: false }));
+    await openPage('/lookup');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByRole('link', { name: 'Đăng nhập' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching('/auth/logout$'), expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+    }));
   });
 
   it('validates login before making a request', async () => {
@@ -73,7 +90,7 @@ describe('Authentication routes', () => {
     fillLogin(form);
     fireEvent.click(form.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByText('Đã đăng nhập')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expectRequest('login', credentials);
     expect(refreshMock).toHaveBeenCalledTimes(1);
