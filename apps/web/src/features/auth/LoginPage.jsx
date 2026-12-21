@@ -34,7 +34,7 @@ export function LoginPage() {
     <AuthCard title="Đăng nhập" description="Đăng nhập bằng email đã đăng ký với Cinema Booking.">
       <form className="space-y-4" noValidate onSubmit={handleSubmit(submit)}>
         {state?.emailVerified && (
-          <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
             Email đã được xác thực. Bạn có thể đăng nhập.
           </p>
         )}
@@ -59,7 +59,7 @@ export function LoginPage() {
           {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
         </Button>
       </form>
-      <p className="mt-6 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
+      <p className="mt-6 border-t border-white/[0.08] pt-5 text-center text-sm text-slate-400">
         Chưa có tài khoản? <Link to="/register" className={authLinkClass}>Tạo tài khoản</Link>
       </p>
     </AuthCard>

@@ -29,7 +29,7 @@ export function RegisterPage() {
         title="Kiểm tra email"
         description={<>Mở liên kết xác thực được gửi đến <strong className="break-all">{registeredEmail}</strong> để hoàn tất đăng ký.</>}
       >
-        <p role="status" className="mb-6 text-sm leading-6 text-slate-600">
+        <p role="status" className="mb-6 text-sm leading-6 text-slate-400">
           Nếu chưa thấy email, hãy kiểm tra thư mục thư rác.
         </p>
         <Link to="/login" className={authLinkClass}>Quay lại đăng nhập</Link>
@@ -76,7 +76,7 @@ export function RegisterPage() {
           {isSubmitting ? 'Đang tạo tài khoản…' : 'Đăng ký'}
         </Button>
       </form>
-      <p className="mt-6 border-t border-slate-200 pt-5 text-center text-sm text-slate-600">
+      <p className="mt-6 border-t border-white/[0.08] pt-5 text-center text-sm text-slate-400">
         Đã có tài khoản? <Link to="/login" className={authLinkClass}>Đăng nhập</Link>
       </p>
     </AuthCard>
