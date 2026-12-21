@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Building2, CalendarDays, ChartColumn, Film, LayoutDashboard, ScanLine } from 'lucide-react';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Building2, CalendarDays, ChartColumn, Film, LayoutDashboard, LogOut, ScanLine } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { readAdminContext } from './adminApi';
 
 export function AdminLayout() {
-  const { status, accessToken } = useAuth();
+  const { status, accessToken, signOut } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const context = useQuery({
     queryKey: ['admin-context', accessToken],
     queryFn: ({ signal }) => readAdminContext(accessToken, signal),
@@ -33,6 +34,12 @@ export function AdminLayout() {
       </main>
     );
   }
+
+  const handleSignOut = () => {
+    // Leave the portal first so the anonymous state does not redirect to /login.
+    navigate('/', { replace: true });
+    void signOut();
+  };
 
   const { user, cinemas } = context.data;
   const manager = user.role === 'manager';
@@ -71,7 +78,12 @@ export function AdminLayout() {
             <p className="font-semibold">{user.fullName}</p>
             <p className="text-sm text-slate-600">{manager ? 'Manager · Quản lý rạp' : 'Admin · Quản trị hệ thống'}</p>
           </div>
-          <Link to="/" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">Về trang đặt vé</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50">Về trang đặt vé</Link>
+            <button type="button" onClick={handleSignOut} className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+              <LogOut className="size-4" aria-hidden="true" />Đăng xuất
+            </button>
+          </div>
         </header>
         <main key={location.pathname} className="mx-auto max-w-6xl space-y-6 px-5 py-6 sm:px-8 sm:py-8">
           <Outlet context={{ user, cinemas: scopedCinemas, accessToken }} />

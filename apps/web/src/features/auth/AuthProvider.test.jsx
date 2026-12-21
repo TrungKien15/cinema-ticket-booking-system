@@ -16,11 +16,12 @@ function sessionStatus() {
 }
 
 function SessionProbe() {
-  const { status, accessToken, isAuthenticated, signIn } = useAuth();
+  const { status, accessToken, isAuthenticated, signIn, signOut } = useAuth();
   return (
     <>
       <output>{`${status}:${isAuthenticated}:${accessToken ?? ''}`}</output>
       <button type="button" onClick={() => void signIn(credentials)}>Đăng nhập</button>
+      <button type="button" onClick={() => void signOut()}>Đăng xuất</button>
     </>
   );
 }
@@ -136,5 +137,47 @@ describe('AuthProvider', () => {
 
     expect(await screen.findByText('anonymous:false:')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('revokes the refresh cookie and clears the session on sign-out', async () => {
+    fetchMock.mockResolvedValueOnce(reply('restored-access-token'));
+    fetchMock.mockResolvedValueOnce(reply(undefined));
+    renderSession();
+    expect(await screen.findByText('authenticated:true:restored-access-token')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByText('anonymous:false:')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(2, expect.stringMatching('/auth/logout$'), {
+      method: 'POST',
+      credentials: 'include',
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it('still signs out locally when the logout request fails', async () => {
+    fetchMock.mockResolvedValueOnce(reply('restored-access-token'));
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+    renderSession();
+    expect(await screen.findByText('authenticated:true:restored-access-token')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(await screen.findByText('anonymous:false:')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for a pending refresh so it cannot restore the session after sign-out', async () => {
+    let finishRefresh;
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = resolve; }));
+    fetchMock.mockResolvedValueOnce(reply(undefined));
+    renderSession();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishRefresh(reply('restored-access-token')));
+    expect(await screen.findByText('anonymous:false:')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenNthCalledWith(2, expect.stringMatching('/auth/logout$'), expect.anything());
   });
 });

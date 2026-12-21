@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { AuthContext } from './AuthContext';
-import { login, refreshAccessToken } from './authApi';
+import { login, logout, refreshAccessToken } from './authApi';
 
 const loading = { status: 'loading', session: null };
 
@@ -39,6 +39,7 @@ export function AuthProvider({ children }) {
   const [{ status, session }, dispatch] = useReducer(authReducer, loading);
   const refreshInFlight = useRef(null);
   const signInInFlight = useRef(null);
+  const signOutInFlight = useRef(null);
 
   const refreshSession = useCallback(function refreshSession() {
     if (refreshInFlight.current) return refreshInFlight.current;
@@ -68,6 +69,23 @@ export function AuthProvider({ children }) {
     return request;
   }, []);
 
+  const signOut = useCallback(() => {
+    if (signOutInFlight.current) return signOutInFlight.current;
+
+    const request = (async () => {
+      // A refresh or sign-in still in flight would restore the session after logout.
+      await Promise.allSettled([refreshInFlight.current, signInInFlight.current]);
+      try {
+        await logout();
+      } catch {
+        // Sign out locally even when the API cannot be reached.
+      }
+      dispatch({ type: 'resolve', session: null });
+    })().finally(() => { signOutInFlight.current = null; });
+    signOutInFlight.current = request;
+    return request;
+  }, []);
+
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
@@ -85,7 +103,8 @@ export function AuthProvider({ children }) {
     isAuthenticated: status === 'authenticated',
     accessToken: session?.accessToken ?? null,
     signIn,
-  }), [status, session, signIn]);
+    signOut,
+  }), [status, session, signIn, signOut]);
 
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }

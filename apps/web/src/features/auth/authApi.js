@@ -51,6 +51,11 @@ export async function refreshAccessToken() {
   return readAccessToken(session);
 }
 
+/** Revokes the refresh-token cookie on the server. */
+export async function logout() {
+  await authRequest('logout', undefined, undefined, AbortSignal.timeout(10_000));
+}
+
 export function registerAccount(account) {
   return authRequest('register', account, (status) => {
     if (status === 409) return 'Email này đã có tài khoản. Bạn có thể đăng nhập.';
