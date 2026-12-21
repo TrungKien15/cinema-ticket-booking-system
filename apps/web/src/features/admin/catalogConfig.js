@@ -1,4 +1,5 @@
-import { adminMovieFormSchema, adminMovieRowSchema, adminRoomCreateSchema, adminRoomUpdateSchema, adminRoomRowSchema, adminPricingFormSchema, adminPricingRowSchema } from '@cinema/shared';
+import { z } from 'zod';
+import { cinemaCreateSchema, adminMovieFormSchema, adminMovieRowSchema, adminRoomCreateSchema, adminRoomUpdateSchema, adminRoomRowSchema, adminPricingFormSchema, adminPricingRowSchema } from '@cinema/shared';
 import { formatCurrencyVND } from '@/lib/utils';
 
 export const movieStatuses = { now_showing: 'Đang chiếu', coming_soon: 'Sắp chiếu', ended: 'Đã kết thúc' };
@@ -8,6 +9,22 @@ export const dayTypes = { weekday: 'Ngày thường', weekend: 'Cuối tuần', 
 const formats = { '2D': '2D', '3D': '3D', IMAX: 'IMAX' };
 const activeField = { key: 'isActive', label: 'Hoạt động', options: { true: 'Đang hoạt động', false: 'Ngừng hoạt động' }, boolean: true };
 const formatField = { key: 'format', label: 'Định dạng', options: formats };
+
+// An empty phone input means "no phone"; the API accepts the field only when it is filled in.
+const optionalPhone = z.preprocess((value) => (value === '' ? undefined : value), cinemaCreateSchema.shape.phone);
+
+export const cinemaFormConfig = {
+  singular: 'cụm rạp',
+  createSchema: cinemaCreateSchema.extend({ phone: optionalPhone }),
+  defaults: { name: '', address: '', city: '', phone: '', isActive: true },
+  fields: [
+    { key: 'name', label: 'Tên cụm rạp', maxLength: 150 },
+    { key: 'address', label: 'Địa chỉ', maxLength: 255 },
+    { key: 'city', label: 'Thành phố', maxLength: 100 },
+    { key: 'phone', label: 'Số điện thoại (không bắt buộc)', type: 'tel', maxLength: 20, optional: true },
+    activeField,
+  ],
+};
 
 export const catalogConfig = {
   movies: {
