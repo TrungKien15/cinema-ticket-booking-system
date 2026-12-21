@@ -31,15 +31,16 @@ export function CatalogForm({ config, record, cinemas, onSave, onClose }) {
           {config.fields.filter((field) => !editing || !field.createOnly).map((field) => {
             const options = field.cinema ? Object.fromEntries(cinemas.map((cinema) => [cinema.id, cinema.name])) : field.options;
             const props = {
-              id: `catalog-${field.key}`, ...register(field.key, field.boolean ? { setValueAs: (value) => value === true || value === 'true' } : {}),
-              'aria-invalid': Boolean(errors[field.key]), 'aria-describedby': errors[field.key] ? `catalog-${field.key}-error` : undefined,
+              // Prefixed so the ids never clash with the filters of the catalog page behind the dialog.
+              id: `catalog-field-${field.key}`, ...register(field.key, field.boolean ? { setValueAs: (value) => value === true || value === 'true' } : {}),
+              'aria-invalid': Boolean(errors[field.key]), 'aria-describedby': errors[field.key] ? `catalog-field-${field.key}-error` : undefined,
             };
             return (
               <div key={field.key} className="space-y-1.5">
                 <label htmlFor={props.id} className="block text-sm font-medium">{field.label}</label>
                 {options ? <Select {...props}>{Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>
                   : <Input {...props} type={field.type ?? 'text'} min={field.min} max={field.max} maxLength={field.maxLength} required={!field.optional} />}
-                {errors[field.key] && <p id={`catalog-${field.key}-error`} className="text-sm text-rose-700">Giá trị không hợp lệ. Vui lòng kiểm tra {field.label.toLocaleLowerCase('vi')}.</p>}
+                {errors[field.key] && <p id={`catalog-field-${field.key}-error`} className="text-sm text-rose-700">Giá trị không hợp lệ. Vui lòng kiểm tra {field.label.toLocaleLowerCase('vi')}.</p>}
               </div>
             );
           })}
