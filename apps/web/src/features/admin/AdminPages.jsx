@@ -1,9 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { readAdminCinema } from './adminApi';
+import { createCinema, readAdminCinema } from './adminApi';
+import { cinemaFormConfig } from './catalogConfig';
+import { CatalogForm } from './CatalogForm';
 
 export function AdminOverview() {
   const { user, cinemas } = useOutletContext();
@@ -28,10 +31,30 @@ export function AdminOverview() {
 }
 
 export function AdminCinemas() {
-  const { user, cinemas } = useOutletContext();
+  const { user, cinemas, accessToken } = useOutletContext();
+  const client = useQueryClient();
+  const [creating, setCreating] = useState(false);
+  const [notice, setNotice] = useState('');
+  const admin = user.role === 'admin';
+
+  async function save(values) {
+    const cinema = await createCinema(values, accessToken);
+    // Add the cinema to the portal context in place: refetching it would replace the page with a loading state.
+    client.setQueryData(['admin-context', accessToken], (context) => context && {
+      ...context,
+      cinemas: [...context.cinemas, cinema].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+    });
+    setCreating(false);
+    setNotice(`Đã thêm cụm rạp ${cinema.name}.`);
+  }
+
   return (
     <>
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{user.role === 'manager' ? 'Rạp của tôi' : 'Cụm rạp'}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{admin ? 'Cụm rạp' : 'Rạp của tôi'}</h1>
+        {admin && <Button onClick={() => { setNotice(''); setCreating(true); }}>Thêm cụm rạp</Button>}
+      </div>
+      {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
       {cinemas.length === 0 && <p className="text-slate-600">Chưa có rạp trong phạm vi quản lý.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {cinemas.map((cinema) => (
@@ -44,6 +67,7 @@ export function AdminCinemas() {
           </Card>
         ))}
       </div>
+      {creating && <CatalogForm config={cinemaFormConfig} record={null} cinemas={cinemas} onSave={save} onClose={() => setCreating(false)} />}
     </>
   );
 }

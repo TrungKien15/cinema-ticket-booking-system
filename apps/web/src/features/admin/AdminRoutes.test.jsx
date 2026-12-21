@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '@/features/auth/AuthContext';
 import { AdminLayout } from './AdminLayout';
 import { AdminOverview, AdminCinemas, AdminCinema } from './AdminPages';
@@ -90,5 +90,72 @@ describe('Admin portal routes', () => {
     openPortal('/admin/cinemas/10000000-0000-4000-8000-000000000002');
     expect(await screen.findByRole('heading', { name: 'Không tìm thấy rạp' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Creating a cinema', () => {
+  const showModal = HTMLDialogElement.prototype.showModal;
+  const created = { id: '10000000-0000-4000-8000-000000000009', name: 'Cinema Thủ Đức', address: '1 Võ Văn Ngân', city: 'Hồ Chí Minh', phone: null, isActive: true };
+
+  beforeAll(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+  afterAll(() => { HTMLDialogElement.prototype.showModal = showModal; });
+
+  function fill(dialog, values) {
+    for (const [label, value] of Object.entries(values)) {
+      fireEvent.change(dialog.getByLabelText(label), { target: { value } });
+    }
+  }
+
+  it('lets an admin add a cinema and shows it without reloading the portal', async () => {
+    fetchMock.mockImplementation(async (url, options) => (options.method === 'POST'
+      ? new Response(JSON.stringify({ success: true, data: created }), { status: 201 })
+      : reply(200, { user, cinemas: [cinema] })));
+    openPortal('/admin/cinemas');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm cụm rạp' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Thêm cụm rạp' }));
+    fill(dialog, { 'Tên cụm rạp': created.name, 'Địa chỉ': created.address, 'Thành phố': created.city });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã thêm cụm rạp Cinema Thủ Đức.');
+    expect(screen.getByRole('heading', { name: 'Cinema Thủ Đức' })).toBeInTheDocument();
+    const [, request] = fetchMock.mock.calls.find(([, options]) => options.method === 'POST');
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching('/cinemas$'), expect.objectContaining({
+      method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer session-token' }),
+    }));
+    // An empty optional phone is left out instead of failing the API's length check.
+    expect(JSON.parse(request.body)).toEqual({ name: created.name, address: created.address, city: created.city, isActive: true });
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/admin/context'))).toHaveLength(1);
+  });
+
+  it('validates required fields before calling the API', async () => {
+    openPortal('/admin/cinemas');
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm cụm rạp' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Thêm cụm rạp' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+
+    expect(await dialog.findByText(/kiểm tra tên cụm rạp/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false);
+  });
+
+  it('explains a duplicate cinema name', async () => {
+    fetchMock.mockImplementation(async (url, options) => (options.method === 'POST'
+      ? new Response(JSON.stringify({ success: false, error: { code: 'CINEMA_EXISTS', message: 'Slug cụm rạp đã tồn tại' } }), { status: 409 })
+      : reply(200, { user, cinemas: [cinema] })));
+    openPortal('/admin/cinemas');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thêm cụm rạp' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Thêm cụm rạp' }));
+    fill(dialog, { 'Tên cụm rạp': cinema.name, 'Địa chỉ': cinema.address, 'Thành phố': cinema.city });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Đã có cụm rạp trùng tên');
+  });
+
+  it('does not offer cinema creation to managers', async () => {
+    fetchMock.mockResolvedValue(reply(200, { user: { ...user, role: 'manager', cinemaId: cinema.id }, cinemas: [cinema] }));
+    openPortal('/admin/cinemas');
+    expect(await screen.findByRole('heading', { name: 'Rạp của tôi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thêm cụm rạp' })).not.toBeInTheDocument();
   });
 });

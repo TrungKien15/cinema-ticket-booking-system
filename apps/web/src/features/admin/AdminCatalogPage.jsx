@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { adminCatalogMetaSchema, adminCatalogQuerySchema } from '@cinema/shared';
 import { apiRequest } from '@/api/client';
@@ -88,8 +88,16 @@ function CatalogTable({ resource, config }) {
   const columns = canEdit ? [...config.columns, {
     key: 'actions', label: 'Thao tác',
     render: (row) => (
-      <Button variant="outline" size="sm" aria-label={`Sửa ${row.title ?? row.name}`}
-        onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" aria-label={`Sửa ${row.title ?? row.name}`}
+          onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
+        {resource === 'rooms' && (
+          <Link to={`/admin/rooms/${row.id}/seats`} aria-label={`Sơ đồ ghế ${row.name}`}
+            className="inline-flex h-8 items-center rounded-md border border-slate-300 px-3 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+            Sơ đồ ghế
+          </Link>
+        )}
+      </div>
     ),
   }] : config.columns;
 
