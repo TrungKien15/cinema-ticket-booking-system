@@ -37,7 +37,7 @@ async function callPaymentApi({ path, body, scope, requestId }) {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
     throw new AppError(502, 'PAYMENT_SERVICE_UNAVAILABLE', 'Không thể kết nối tới cổng thanh toán');

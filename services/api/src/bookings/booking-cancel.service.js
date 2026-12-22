@@ -18,7 +18,7 @@ async function notifyBookingCancelled(payload) {
       },
       body: JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
       logger.warn(
@@ -26,8 +26,8 @@ async function notifyBookingCancelled(payload) {
         'Notification API returned non-OK for cancellation email'
       );
     }
-  } catch {
-    logger.warn({ bookingId: payload.bookingId }, 'Could not deliver cancellation email');
+  } catch (err) {
+    logger.warn({ bookingId: payload.bookingId, error: err?.message }, 'Could not deliver cancellation email');
   }
 }
 

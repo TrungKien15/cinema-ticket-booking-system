@@ -21,13 +21,13 @@ async function notifyTicketIssued(bookingId) {
       },
       body: JSON.stringify(payload),
       redirect: 'error',
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
       logger.warn({ bookingId, status: response.status }, 'Notification API returned non-OK for ticket email');
     }
-  } catch {
-    logger.warn({ bookingId }, 'Could not deliver ticket email');
+  } catch (err) {
+    logger.warn({ bookingId, error: err?.message }, 'Could not deliver ticket email');
   }
 }
 

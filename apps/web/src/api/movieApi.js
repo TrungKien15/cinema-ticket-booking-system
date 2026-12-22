@@ -2,6 +2,21 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { apiRequest, ApiError, USE_MOCK } from './client';
 import mockMovies from './__mocks__/movies.json';
 
+const SEEDED_POSTER_BY_SLUG = {
+  mai: '/posters/mai.svg',
+  'dune-hanh-tinh-cat-phan-hai': '/posters/dune-2.svg',
+  'nhung-manh-ghep-cam-xuc-2': '/posters/inside-out-2.svg',
+  'dao-pho-va-piano': '/posters/dao-pho-piano.svg',
+};
+
+function resolvePosterUrl(movie) {
+  const raw = movie.posterUrl ?? movie.poster_url ?? '';
+  if (!raw || raw.startsWith('https://placehold.co/')) {
+    return SEEDED_POSTER_BY_SLUG[movie.slug] || raw || '/posters/dia-dao.svg';
+  }
+  return raw;
+}
+
 function normalizeMovie(movie) {
   if (!movie) return null;
   const rawCast = movie.cast;
@@ -23,7 +38,7 @@ function normalizeMovie(movie) {
     durationMinutes: movie.durationMinutes ?? movie.duration_minutes,
     ageRating: movie.ageRating ?? movie.age_rating,
     releaseDate: movie.releaseDate ?? movie.release_date,
-    posterUrl: movie.posterUrl ?? movie.poster_url,
+    posterUrl: resolvePosterUrl(movie),
     trailerUrl: movie.trailerUrl ?? movie.trailer_url,
     synopsis: movie.synopsis ?? movie.description ?? '',
     genres: movie.genres ?? [],
