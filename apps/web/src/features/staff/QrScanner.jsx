@@ -103,7 +103,7 @@ export function QrScanner({ onDetected, paused = false }) {
 
   if (error) {
     return (
-      <div role="alert" className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
+      <div role="alert" className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/12 bg-[#090B11] p-6 text-center text-sm text-slate-400">
         <CameraOff aria-hidden="true" className="size-8 text-slate-400" />
         {error}
       </div>

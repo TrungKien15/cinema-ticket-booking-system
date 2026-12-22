@@ -33,21 +33,21 @@ export function TicketLookupPage() {
       <section aria-labelledby="lookup-title" className="print:hidden">
         <Card className="p-5 sm:p-7">
           <div className="mb-6 flex items-start gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-700">
+            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-rose-500/10 text-rose-400">
               <Ticket aria-hidden="true" className="size-5" />
             </span>
             <div>
-              <h1 id="lookup-title" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              <h1 id="lookup-title" className="text-2xl font-bold tracking-tight text-[#EEF0F5] sm:text-3xl">
                 Tra cứu vé đặt
               </h1>
-              <p id="booking-code-hint" className="mt-1 text-sm leading-6 text-slate-600">
+              <p id="booking-code-hint" className="mt-1 text-sm leading-6 text-slate-400">
                 Nhập mã đặt chỗ trong email xác nhận để xem thông tin vé và thanh toán.
               </p>
             </div>
           </div>
 
           <form noValidate aria-busy={isSubmitting} onSubmit={handleSubmit(submit, () => setTicket(null))}>
-            <label htmlFor="booking-code" className="mb-2 block text-sm font-medium text-slate-900">Mã đặt chỗ</label>
+            <label htmlFor="booking-code" className="mb-2 block text-sm font-medium text-[#EEF0F5]">Mã đặt chỗ</label>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Input
                 id="booking-code"
@@ -65,9 +65,9 @@ export function TicketLookupPage() {
                 {isSubmitting ? 'Đang tra cứu…' : 'Tra cứu vé'}
               </Button>
             </div>
-            {codeError && <p id="booking-code-error" className="mt-2 text-sm text-rose-700">{codeError}</p>}
+            {codeError && <p id="booking-code-error" className="mt-2 text-sm text-rose-300">{codeError}</p>}
             {errors.root?.message && (
-              <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+              <p role="alert" className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
                 {errors.root.message}
               </p>
             )}
