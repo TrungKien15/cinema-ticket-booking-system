@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  adminComboFormSchema,
+  adminComboUpdateSchema,
+  adminMovieGenresSchema,
   bookingPaySchema,
   cancelBookingByCodeSchema,
   cancelBookingSchema,
@@ -8,6 +11,7 @@ import {
   cinemaCreateSchema,
   createPaymentRefundSchema,
   movieQuerySchema,
+  myBookingsQuerySchema,
   paginationSchema,
   registerSchema,
   revenueReportQuerySchema,
@@ -221,5 +225,20 @@ describe('Shared Schemas', () => {
         occupancyByRoom: [],
       }).summary.revenueVnd
     ).toBe(0);
+  });
+
+  it('validates booking history, admin combo CRUD, and movie genres schemas', () => {
+    expect(myBookingsQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20, status: 'all' });
+    expect(() => myBookingsQuerySchema.parse({ status: 'unknown' })).toThrow();
+
+    expect(
+      adminComboFormSchema.parse({ name: 'Combo Solo', priceVnd: 79000, imageUrl: '' })
+    ).toMatchObject({ name: 'Combo Solo', priceVnd: 79000, imageUrl: '', isActive: true });
+    expect(() => adminComboFormSchema.parse({ name: '   ', priceVnd: 1000 })).toThrow();
+    expect(adminComboUpdateSchema.parse({ priceVnd: 85000 })).toEqual({ priceVnd: 85000 });
+
+    const genreId = '70000000-0000-4000-8000-000000000001';
+    expect(adminMovieGenresSchema.parse({ genreIds: [genreId] })).toEqual({ genreIds: [genreId] });
+    expect(() => adminMovieGenresSchema.parse({ genreIds: ['bad-id'] })).toThrow();
   });
 });

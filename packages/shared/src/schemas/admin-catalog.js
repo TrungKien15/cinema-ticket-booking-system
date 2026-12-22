@@ -19,8 +19,22 @@ export const adminPricingFormSchema = z.object({
   priceVnd: z.coerce.number().int().min(1).max(10_000_000),
   isActive: z.boolean(),
 });
+export const adminComboFormSchema = z.object({
+  name: z.string().trim().min(1, 'Vui lòng nhập tên combo.').max(150),
+  description: z.string().trim().max(500).nullable().optional(),
+  priceVnd: z.coerce.number().int().min(0).max(10_000_000),
+  imageUrl: z.union([z.url().max(500), z.literal('')]).nullable().optional(),
+  isActive: z.boolean().default(true),
+});
+export const adminComboUpdateSchema = adminComboFormSchema
+  .extend({ isActive: z.boolean().optional() })
+  .partial();
+export const adminMovieGenresSchema = z.object({
+  genreIds: z.array(z.uuid()).max(20),
+});
 
 export const adminMovieRowSchema = adminMovieFormSchema.extend({ id: z.uuid() });
 export const adminRoomRowSchema = adminRoomCreateSchema.extend({ id: z.uuid(), cinemaName: z.string() });
 export const adminPricingRowSchema = adminPricingFormSchema.extend({ id: z.uuid() });
+export const adminComboRowSchema = adminComboFormSchema.extend({ id: z.uuid() });
 export const adminCatalogMetaSchema = z.object({ page: z.int().positive(), pageSize: z.int().positive(), total: z.int().nonnegative(), totalPages: z.int().nonnegative() });
