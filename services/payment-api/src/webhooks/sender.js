@@ -6,7 +6,7 @@ export function signWebhookMessage(message, secret) {
 }
 
 // The URL comes from trusted service configuration. The caller owns the delivery policy.
-export async function postWebhook(url, { body, headers, timeoutMs = 5000 }) {
+export async function postWebhook(url, { body, headers, timeoutMs = 15_000 }) {
   const response = await fetch(url, {
     method: 'POST',
     headers,

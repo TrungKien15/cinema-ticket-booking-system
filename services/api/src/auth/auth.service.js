@@ -55,13 +55,13 @@ async function dispatchVerificationNotification(email, fullName, rawToken) {
       },
       body: JSON.stringify({ email, fullName, verifyUrl }),
       redirect: 'error',
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) {
       logger.warn({ status: response.status }, 'Notification API returned non-OK for verification email');
     }
-  } catch {
-    logger.warn('Could not deliver account verification email');
+  } catch (err) {
+    logger.warn({ error: err?.message }, 'Could not deliver account verification email');
   }
 }
 
