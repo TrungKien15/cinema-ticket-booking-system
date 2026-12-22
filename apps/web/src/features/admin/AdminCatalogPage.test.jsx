@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,6 +66,15 @@ describe('Admin catalog screens', () => {
     await screen.findByText('Mai');
     fireEvent.change(screen.getByLabelText('Trạng thái'), { target: { value: 'ended' } });
     await waitFor(() => expect(new URL(fetchMock.mock.lastCall[0]).searchParams.get('status')).toBe('ended'));
+  });
+
+  it('labels the form fields that share a name with the page filters', async () => {
+    openPage();
+    await screen.findByText('Mai');
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm phim' }));
+    const dialog = screen.getByRole('dialog', { name: 'Thêm phim' });
+    expect(within(dialog).getByLabelText('Trạng thái')).toHaveValue('coming_soon');
+    expect(screen.getAllByLabelText('Trạng thái')).toHaveLength(2);
   });
 
   it('keeps global movie editing unavailable to a manager', async () => {

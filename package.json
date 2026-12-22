@@ -16,6 +16,7 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
+    "test:e2e": "playwright test",
     "lint": "npm run lint --workspaces --if-present",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
@@ -24,6 +25,7 @@
     "perf:explain": "node scripts/perf/explain-analyze.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@vitest/coverage-v8": "^5.1.2",
     "autocannon": "^9.0.0",
     "concurrently": "^9.1.2",
