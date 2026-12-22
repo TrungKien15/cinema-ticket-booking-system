@@ -1,4 +1,5 @@
 import { db } from '../config/db.js';
+import { buildPaginationMeta } from '../catalog/seat-layout.js';
 
 function bookingTicketQuery() {
   return db('bookings as booking')
@@ -6,6 +7,64 @@ function bookingTicketQuery() {
     .join('movies as movie', 'movie.id', 'showtime.movie_id')
     .join('rooms as room', 'room.id', 'showtime.room_id')
     .join('cinemas as cinema', 'cinema.id', 'booking.cinema_id');
+}
+
+function toIsoString(value) {
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+}
+
+export async function listMyBookings({ userId, page = 1, pageSize = 20, status = 'all' }) {
+  const baseQuery = bookingTicketQuery().where('booking.user_id', userId);
+  if (status !== 'all') {
+    baseQuery.where('booking.status', status);
+  }
+
+  const countRow = await baseQuery.clone().count({ total: 'booking.id' }).first();
+  const rows = await baseQuery
+    .select({
+      id: 'booking.id',
+      bookingCode: 'booking.booking_code',
+      movieId: 'movie.id',
+      movieTitle: 'movie.title',
+      posterUrl: 'movie.poster_url',
+      cinemaName: 'cinema.name',
+      cinemaAddress: 'cinema.address',
+      roomName: 'room.name',
+      startsAt: 'showtime.starts_at',
+      format: 'showtime.format',
+      status: 'booking.status',
+      totalAmountVnd: 'booking.total_amount_vnd',
+      paidAt: 'booking.paid_at',
+      createdAt: 'booking.created_at',
+      showtimeStatus: 'showtime.status',
+    })
+    .select(db.raw(`array(
+      select distinct seat.seat_code
+      from booking_seats as seat
+      where seat.booking_id = booking.id
+      order by seat.seat_code
+    ) as seats`))
+    .orderBy([
+      { column: 'booking.created_at', order: 'desc' },
+      { column: 'booking.id', order: 'desc' },
+    ])
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+
+  const items = rows.map(({ startsAt, paidAt, createdAt, showtimeStatus, ...item }) => ({
+    ...item,
+    posterUrl: item.posterUrl ?? null,
+    seats: Array.isArray(item.seats) ? item.seats : [],
+    startsAt: toIsoString(startsAt),
+    paidAt: paidAt ? toIsoString(paidAt) : null,
+    createdAt: toIsoString(createdAt),
+    showtimeCancelled: showtimeStatus === 'cancelled',
+  }));
+
+  return {
+    items,
+    meta: buildPaginationMeta(page, pageSize, countRow?.total),
+  };
 }
 
 export async function findBookingTicket(bookingCode) {

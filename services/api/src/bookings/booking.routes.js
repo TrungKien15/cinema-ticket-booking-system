@@ -4,11 +4,13 @@ import {
   cancelBookingByCodeSchema,
   cancelBookingSchema,
   checkoutBookingSchema,
+  myBookingsQuerySchema,
 } from '@cinema/shared';
-import { optionalAuthenticate } from '../middlewares/auth.js';
-import { createRateLimiter, noStore, validateBody } from '../middlewares/security.js';
+import { authenticate, optionalAuthenticate } from '../middlewares/auth.js';
+import { createRateLimiter, noStore, validateBody, validateQuery } from '../middlewares/security.js';
 import { sendSuccess } from '../utils/errors.js';
 import { cancelBookingByCode, cancelBookingById } from './booking-cancel.service.js';
+import { listMyBookings } from './booking-lookup.service.js';
 import { checkoutBooking, getBookingStatus, payBookingAttempt } from './booking.service.js';
 
 export function createBookingTransactionRouter({ enableRateLimit = true } = {}) {
@@ -52,6 +54,24 @@ export function createBookingTransactionRouter({ enableRateLimit = true } = {}) 
           requestId: req.id ?? null,
         });
         return sendSuccess(res, 200, result);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.get(
+    '/me',
+    noStore,
+    authenticate,
+    validateQuery(myBookingsQuerySchema),
+    async (req, res, next) => {
+      try {
+        const { items, meta } = await listMyBookings({
+          userId: req.user.id,
+          ...req.validatedQuery,
+        });
+        return sendSuccess(res, 200, items, meta);
       } catch (err) {
         return next(err);
       }
