@@ -60,7 +60,7 @@ Hai endpoint yêu cầu Bearer JWT, kiểm tra lại role, trạng thái tài kh
 
 Portal có ba trang `/admin/catalog/movies`, `/admin/catalog/rooms` và `/admin/catalog/pricing`. Mỗi trang dùng DataTable với tìm kiếm, bộ lọc và phân trang phía server, cùng form thêm/sửa có kiểm tra Zod.
 
-Các endpoint `GET /api/v1/admin/movies`, `/admin/rooms`, `/admin/pricing` nhận `page`, `pageSize`, `q`, `status`. Phòng và bảng giá hỗ trợ thêm `format`, danh sách phòng hỗ trợ `cinemaId`. Endpoint tương ứng hỗ trợ `POST` để thêm và `PATCH /:id` để cập nhật. Đặc tả chi tiết có trong `/openapi.json` và `/api/docs`.
+Các endpoint `GET /api/v1/admin/movies`, `/admin/rooms`, `/admin/pricing`, `/admin/combos` nhận `page`, `pageSize`, `q`, `status`. Phòng và bảng giá hỗ trợ thêm `format`, danh sách phòng hỗ trợ `cinemaId`. Endpoint tương ứng hỗ trợ `POST` để thêm và `PATCH /:id` để cập nhật; riêng phim hỗ trợ thêm `PUT /api/v1/admin/movies/:id/genres` (`{ genreIds }`). Khách hàng đã đăng nhập có thể xem lịch sử đặt vé qua `GET /api/v1/bookings/me`. Đặc tả chi tiết có trong `/openapi.json` và `/api/docs`.
 
 Admin sửa được cả ba danh mục. Manager xem phim và bảng giá dùng chung, thêm/sửa phòng trong rạp được giao. Backend kiểm tra tài khoản hiện tại ở mỗi yêu cầu và trả 404 khi Manager truy cập phòng hoặc rạp ngoài phạm vi. Bảng giá dùng chung theo tổ hợp định dạng, loại ghế và loại ngày, mỗi tổ hợp có một bản ghi.
 

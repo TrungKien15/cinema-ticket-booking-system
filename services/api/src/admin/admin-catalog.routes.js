@@ -1,9 +1,18 @@
 import { Router } from 'express';
-import { adminCatalogQuerySchema, adminMovieFormSchema, adminRoomCreateSchema, adminRoomUpdateSchema, adminPricingFormSchema } from '@cinema/shared';
+import {
+  adminCatalogQuerySchema,
+  adminComboFormSchema,
+  adminComboUpdateSchema,
+  adminMovieFormSchema,
+  adminMovieGenresSchema,
+  adminPricingFormSchema,
+  adminRoomCreateSchema,
+  adminRoomUpdateSchema,
+} from '@cinema/shared';
 import { validateBody, validateQuery } from '../middlewares/security.js';
 import { authorize } from '../middlewares/auth.js';
 import { sendSuccess } from '../utils/errors.js';
-import { listAdminCatalog, saveAdminCatalog } from './admin-catalog.service.js';
+import { assignMovieGenres, listAdminCatalog, saveAdminCatalog } from './admin-catalog.service.js';
 
 export function createAdminCatalogRouter() {
   const router = Router();
@@ -11,6 +20,7 @@ export function createAdminCatalogRouter() {
     { name: 'movies', create: adminMovieFormSchema, update: adminMovieFormSchema },
     { name: 'rooms', create: adminRoomCreateSchema, update: adminRoomUpdateSchema },
     { name: 'pricing', create: adminPricingFormSchema, update: adminPricingFormSchema },
+    { name: 'combos', create: adminComboFormSchema, update: adminComboUpdateSchema },
   ];
   for (const resource of resources) {
     router.get(`/${resource.name}`, validateQuery(adminCatalogQuerySchema), async (req, res, next) => {
@@ -30,5 +40,20 @@ export function createAdminCatalogRouter() {
         });
     }
   }
+
+  router.put(
+    '/movies/:id/genres',
+    authorize('admin'),
+    validateBody(adminMovieGenresSchema),
+    async (req, res, next) => {
+      try {
+        const result = await assignMovieGenres(req.params.id, req.body.genreIds);
+        return sendSuccess(res, 200, result);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  );
+
   return router;
 }

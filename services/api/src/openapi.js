@@ -6,7 +6,11 @@ import {
   adminContextSchema,
   managedCinemaSchema,
   adminCatalogQuerySchema,
+  adminComboFormSchema,
+  adminComboRowSchema,
+  adminComboUpdateSchema,
   adminMovieFormSchema,
+  adminMovieGenresSchema,
   adminMovieRowSchema,
   adminRoomCreateSchema,
   adminRoomUpdateSchema,
@@ -17,6 +21,8 @@ import {
   bookingLookupSchema,
   bookingPaySchema,
   bookingTicketSchema,
+  myBookingItemSchema,
+  myBookingsQuerySchema,
   cancelBookingByCodeSchema,
   cancelBookingResponseSchema,
   cancelBookingSchema,
@@ -596,6 +602,7 @@ for (const resource of [
   { name: 'movies', row: adminMovieRowSchema, create: adminMovieFormSchema, update: adminMovieFormSchema },
   { name: 'rooms', row: adminRoomRowSchema, create: adminRoomCreateSchema, update: adminRoomUpdateSchema },
   { name: 'pricing', row: adminPricingRowSchema, create: adminPricingFormSchema, update: adminPricingFormSchema },
+  { name: 'combos', row: adminComboRowSchema, create: adminComboFormSchema, update: adminComboUpdateSchema },
 ]) {
   registry.registerPath({
     method: 'get', path: `/admin/${resource.name}`, tags: ['Administration'],
@@ -622,6 +629,42 @@ for (const resource of [
     });
   }
 }
+
+registry.registerPath({
+  method: 'put',
+  path: '/admin/movies/{id}/genres',
+  tags: ['Administration'],
+  summary: 'Gán danh sách thể loại cho phim (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ id: z.uuid() }),
+    body: { required: true, content: json(adminMovieGenresSchema) },
+  },
+  responses: {
+    200: ok('Đã cập nhật thể loại cho phim', z.object({ id: z.uuid(), genreIds: z.array(z.uuid()) })),
+    401: err('Chưa đăng nhập'),
+    403: err('Chỉ Admin được sửa thể loại phim'),
+    404: err('Không tìm thấy phim'),
+    422: err('Danh sách thể loại không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/bookings/me',
+  tags: ['Bookings'],
+  summary: 'Lịch sử đặt vé của tài khoản đang đăng nhập',
+  security: [{ BearerAuth: [] }],
+  request: { query: myBookingsQuerySchema },
+  responses: {
+    200: {
+      description: 'Danh sách đơn đặt vé thuộc người dùng hiện tại',
+      content: json(z.object({ success: z.literal(true), data: z.array(myBookingItemSchema), meta: adminCatalogMetaSchema })),
+    },
+    401: err('Chưa đăng nhập'),
+    422: err('Tham số lọc hoặc phân trang không hợp lệ'),
+  },
+});
 
 registry.registerPath({
   method: 'get',
