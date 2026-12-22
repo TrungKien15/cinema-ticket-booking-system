@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#450a0a"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#g)"/>
+  <circle cx="315" cy="120" r="88" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="70" cy="460" r="110" fill="#ffffff" fill-opacity="0.06"/>
+  <text x="200" y="280" font-family="'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial, sans-serif" font-size="28" font-weight="700" fill="#ffffff" text-anchor="middle">ĐÀO, PHỞ</text>
+  <text x="200" y="318" font-family="'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial, sans-serif" font-size="28" font-weight="700" fill="#fecaca" text-anchor="middle">VÀ PIANO</text>
+  <rect x="120" y="520" width="160" height="4" rx="2" fill="#ffffff" fill-opacity="0.4"/>
+  <text x="200" y="555" font-family="'Segoe UI', Roboto, 'Noto Sans', Tahoma, Arial, sans-serif" font-size="12" letter-spacing="3" fill="#fee2e2" text-anchor="middle">CINEMA BOOKING</text>
+</svg>
