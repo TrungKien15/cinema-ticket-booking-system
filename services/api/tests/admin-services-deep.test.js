@@ -11,6 +11,10 @@ const { state, mockDb, catalogMocks } = vi.hoisted(() => {
     cinemas: [],
     rooms: [],
     pricingRules: [],
+    concessions: [],
+    movies: [],
+    genres: [],
+    movieGenres: [],
     showtimes: [],
     duplicateError: false,
   };
@@ -18,22 +22,30 @@ const { state, mockDb, catalogMocks } = vi.hoisted(() => {
   function makeQuery(table) {
     let criteria = {};
     let countMode = false;
+    const inChecks = [];
     const bare = (k) => (k.includes('.') ? k.split('.').pop() : k);
 
     const rowsFor = () => {
       if (table.startsWith('cinemas')) return store.cinemas;
       if (table.startsWith('rooms')) return store.rooms;
       if (table.startsWith('pricing_rules')) return store.pricingRules;
+      if (table.startsWith('concessions')) return store.concessions;
+      if (table.startsWith('movies')) return store.movies;
+      if (table.startsWith('genres')) return store.genres;
+      if (table.startsWith('movie_genres')) return store.movieGenres;
       if (table.startsWith('showtimes')) return store.showtimes;
       return [];
     };
 
-    const match = (row) =>
-      Object.entries(criteria).every(([k, v]) => {
+    const match = (row) => {
+      const cOk = Object.entries(criteria).every(([k, v]) => {
         const key = bare(k);
         if (v && v.__ilike) return String(row[key] || '').toLowerCase().includes(v.__ilike);
         return row[k] === v || row[key] === v;
       });
+      const inOk = inChecks.every(([col, vals]) => vals.includes(row[col] ?? row[bare(col)]));
+      return cOk && inOk;
+    };
 
     const builder = {
       join() { return builder; },
@@ -41,6 +53,10 @@ const { state, mockDb, catalogMocks } = vi.hoisted(() => {
         if (typeof arg1 === 'object' && arg1 !== null) criteria = { ...criteria, ...arg1 };
         else if (arg2 === 'ilike' && arg3 !== undefined) criteria[arg1] = { __ilike: String(arg3).replace(/%/g, '').toLowerCase() };
         else if (arg2 !== undefined) criteria[arg1] = arg2;
+        return builder;
+      },
+      whereIn(col, vals) {
+        inChecks.push([col, vals]);
         return builder;
       },
       select() { return builder; },
@@ -64,9 +80,24 @@ const { state, mockDb, catalogMocks } = vi.hoisted(() => {
           err.code = '23505';
           return { returning: async () => { throw err; } };
         }
+        if (Array.isArray(payload)) {
+          rowsFor().push(...payload);
+          return Promise.resolve(payload);
+        }
         const row = { id: PRICING_1, ...payload };
         rowsFor().push(row);
         return { returning: async () => [{ id: row.id }] };
+      },
+      async del() {
+        const tableRows = rowsFor();
+        let removed = 0;
+        for (let i = tableRows.length - 1; i >= 0; i -= 1) {
+          if (match(tableRows[i])) {
+            tableRows.splice(i, 1);
+            removed += 1;
+          }
+        }
+        return removed;
       },
       update(fields) {
         if (store.duplicateError) {
@@ -111,7 +142,7 @@ vi.mock('../src/catalog/movies.service.js', () => ({
 }));
 
 const { getManagedCinema, listManagedCinemas } = await import('../src/admin/admin.service.js');
-const { listAdminCatalog, saveAdminCatalog } = await import('../src/admin/admin-catalog.service.js');
+const { listAdminCatalog, saveAdminCatalog, assignMovieGenres } = await import('../src/admin/admin-catalog.service.js');
 
 describe('admin.service & admin-catalog.service (K2.5)', () => {
   beforeEach(() => {
@@ -126,6 +157,12 @@ describe('admin.service & admin-catalog.service (K2.5)', () => {
     state.pricingRules = [
       { id: PRICING_1, name: '2D Thường', format: '2D', seat_type: 'standard', day_type: 'weekday', price_vnd: 85000, is_active: true },
     ];
+    state.concessions = [
+      { id: PRICING_1, name: 'Combo Solo', description: 'Bắp + Nước', price_vnd: 79000, image_url: null, is_active: true },
+    ];
+    state.movies = [{ id: MOVIE_1, title: 'Mai' }];
+    state.genres = [{ id: CINEMA_A, name: 'Tâm lý', slug: 'tam-ly' }];
+    state.movieGenres = [];
     state.showtimes = [];
     state.duplicateError = false;
   });
@@ -242,5 +279,35 @@ describe('admin.service & admin-catalog.service (K2.5)', () => {
         isActive: true,
       })
     ).rejects.toMatchObject({ status: 409, code: 'DUPLICATE_CATALOG' });
+  });
+
+  it('lists/saves admin combos and assigns movie genres with validation', async () => {
+    const admin = { role: 'admin' };
+    const combos = await listAdminCatalog('combos', admin, { status: 'active', format: 'all', q: 'Solo', page: 1, pageSize: 20 });
+    expect(combos.items).toHaveLength(1);
+
+    const created = await saveAdminCatalog('combos', admin, null, {
+      name: 'Combo Couple',
+      description: '2 nước + 1 bắp lớn',
+      priceVnd: 139000,
+      imageUrl: '',
+      isActive: true,
+    });
+    expect(created).toEqual({ id: PRICING_1 });
+
+    await saveAdminCatalog('combos', admin, PRICING_1, { priceVnd: 145000 });
+    expect(state.concessions[0].price_vnd).toBe(145000);
+
+    await expect(
+      saveAdminCatalog('combos', admin, '99999999-9999-4999-8999-999999999999', { priceVnd: 10000 })
+    ).rejects.toMatchObject({ status: 404 });
+
+    const assigned = await assignMovieGenres(MOVIE_1, [CINEMA_A, CINEMA_A]);
+    expect(assigned).toEqual({ id: MOVIE_1, genreIds: [CINEMA_A] });
+    expect(state.movieGenres).toEqual([{ movie_id: MOVIE_1, genre_id: CINEMA_A }]);
+
+    await expect(assignMovieGenres('not-uuid', [CINEMA_A])).rejects.toMatchObject({ status: 404 });
+    await expect(assignMovieGenres('99999999-9999-4999-8999-999999999999', [CINEMA_A])).rejects.toMatchObject({ status: 404 });
+    await expect(assignMovieGenres(MOVIE_1, [CINEMA_B])).rejects.toMatchObject({ status: 422, code: 'INVALID_GENRES' });
   });
 });
