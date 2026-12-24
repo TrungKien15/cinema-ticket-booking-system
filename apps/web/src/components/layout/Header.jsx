@@ -21,7 +21,7 @@ function HeaderAccount({ isSignedIn, compact = false, signingOut = false, onSign
     <div className={cn('flex gap-2', !compact && 'flex-col')}>
       <Link to="/account" onClick={onClick} className={className}>
         <User className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-        {/* The compact header only has room for the label on wide screens. */}
+        {/* The compact header only has room for the labels on wider screens. */}
         <span className={cn(compact && 'sr-only xl:not-sr-only')}>Tài khoản</span>
       </Link>
       <button
@@ -31,7 +31,7 @@ function HeaderAccount({ isSignedIn, compact = false, signingOut = false, onSign
         className={cn(className, 'cursor-pointer disabled:cursor-wait disabled:opacity-70')}
       >
         <LogOut className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-        <span>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+        <span className={cn(compact && 'sr-only lg:not-sr-only')}>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
       </button>
     </div>
   ) : (
