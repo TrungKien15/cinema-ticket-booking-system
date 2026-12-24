@@ -40,6 +40,29 @@ export function buildEmailVerificationUrl(clientUrl, token) {
   return url.href;
 }
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().max(254).email('Email không hợp lệ'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(1, 'Mã đặt lại mật khẩu không hợp lệ'),
+  newPassword: passwordRule,
+});
+
+export const sendPasswordResetEmailSchema = z.object({
+  email: z.string().trim().max(254).pipe(z.email()),
+  fullName: z.string().trim().min(2).max(150),
+  resetUrl: z.string().max(2048).pipe(z.url({ protocol: /^https?$/ })),
+});
+
+export function buildPasswordResetUrl(clientUrl, token) {
+  const url = new URL(clientUrl);
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/reset-password`;
+  url.search = new URLSearchParams({ token }).toString();
+  url.hash = '';
+  return url.href;
+}
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
   newPassword: passwordRule,
