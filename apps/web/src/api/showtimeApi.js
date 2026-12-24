@@ -207,16 +207,17 @@ export function useCinemas() {
   return useQuery(cinemasQueryOptions());
 }
 
-export function showtimesQueryOptions(filters = {}) {
+export function showtimesQueryOptions(filters = {}, options = {}) {
   return queryOptions({
     queryKey: ['showtimes', filters],
     queryFn: () => getShowtimes(filters),
     staleTime: 60 * 1000,
+    ...options,
   });
 }
 
-export function useShowtimes(filters = {}) {
-  return useQuery(showtimesQueryOptions(filters));
+export function useShowtimes(filters = {}, options = {}) {
+  return useQuery(showtimesQueryOptions(filters, options));
 }
 
 export function showtimeQueryOptions(showtimeId) {

@@ -10,13 +10,15 @@ export async function movieDetailLoader({ params, request }) {
   const format = url.searchParams.get('format') || 'all';
   const slot = url.searchParams.get('slot') || 'all';
 
-  const [movie, cinemas, showtimes] = await Promise.all([
+  const [movie, cinemas] = await Promise.all([
     queryClient.ensureQueryData(movieQueryOptions(movieId)),
     queryClient.ensureQueryData(cinemasQueryOptions()),
-    queryClient.ensureQueryData(
-      showtimesQueryOptions({ movieId, cinemaId, date, format, slot })
-    ),
   ]);
+
+  const resolvedMovieId = movie?.id || movieId;
+  const showtimes = await queryClient.ensureQueryData(
+    showtimesQueryOptions({ movieId: resolvedMovieId, cinemaId, date, format, slot })
+  );
 
   return { movie, cinemas, showtimes };
 }
