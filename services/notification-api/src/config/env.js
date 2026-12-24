@@ -24,6 +24,8 @@ const envSchema = z.object({
   SMTP_USER: z.string().trim().default(''),
   SMTP_PASS: z.string().default(''),
   SMTP_FROM: z.email().default('notifications@cinema.test'),
+  MAILTRAP_API_TOKEN: z.string().trim().default(''),
+  MAILTRAP_SANDBOX_ID: z.string().trim().default(''),
   CLIENT_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:5173'),
   CORS_ORIGIN: z.string().default('http://localhost:3000,http://localhost:5173'),
 });

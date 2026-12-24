@@ -35,7 +35,10 @@ async function getMailpitResource(path) {
 }
 
 describe('Notification SMTP transport', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
 
   it.skipIf(!mailpitHttpPort)('delivers a complete ticket and intact inline images to Mailpit', async () => {
     const mailer = await loadMailer(process.env.MAILPIT_TEST_SMTP_PORT ?? 1025);
@@ -91,5 +94,41 @@ describe('Notification SMTP transport', () => {
         server.close((error) => error ? reject(error) : resolve());
       });
     }
+  });
+
+  it('uses Mailtrap Sandbox HTTPS API (port 443) with inline QR attachments when configured', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, message_ids: ['mt-msg-001'] }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.resetModules();
+    vi.stubEnv('MAILTRAP_API_TOKEN', 'mt_test_token_123');
+    vi.stubEnv('MAILTRAP_SANDBOX_ID', '5111965');
+
+    const { mailer } = await import('../src/config/mailer.js');
+    const ticketEmail = await buildTicketEmail(ticket);
+    const result = await mailer.sendMail({ ...ticketEmail, from: sender, to: 'kh24-cloud@cinema.test' });
+
+    expect(result).toEqual({
+      messageId: '<mt-msg-001@sandbox.mailtrap.io>',
+      accepted: ['kh24-cloud@cinema.test'],
+      rejected: [],
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://sandbox.api.mailtrap.io/api/send/5111965');
+    expect(options.headers.Authorization).toBe('Bearer mt_test_token_123');
+    const body = JSON.parse(options.body);
+    expect(body.from).toEqual({ email: sender, name: 'Cinema Booking' });
+    expect(body.to).toEqual([{ email: 'kh24-cloud@cinema.test' }]);
+    expect(body.attachments).toHaveLength(2);
+    expect(body.attachments[1]).toMatchObject({
+      filename: 'ticket-qr.png',
+      type: 'image/png',
+      disposition: 'inline',
+      content_id: ticketEmail.attachments[1].cid,
+    });
   });
 });

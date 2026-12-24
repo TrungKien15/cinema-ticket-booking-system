@@ -21,8 +21,8 @@ ticketRoutes.post('/send-ticket', requireInternalApiKey, async (req, res) => {
   try {
     const { messageId } = await mailer.sendMail({ ...message, from: env.SMTP_FROM, to: recipientEmail });
     return res.json({ success: true, data: { messageId } });
-  } catch {
-    req.log.warn({ bookingId }, 'SMTP delivery failed for ticket email');
+  } catch (err) {
+    req.log.warn({ bookingId, error: err?.message, code: err?.code }, 'Mail delivery failed for ticket email');
     return res.status(502).json({
       success: false,
       error: { code: 'TICKET_SEND_FAILED', message: 'Không gửi được email vé' },

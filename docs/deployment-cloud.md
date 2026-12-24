@@ -43,7 +43,7 @@ Xóa file `core-ed25519.pem` trên máy sau khi đã lưu vào Secret trên Rend
      - `CORE_API_URL` = `https://<core-service>.onrender.com/api/v1`
      - `CORS_ORIGIN` = `https://<your-vercel-app>.vercel.app`
    - `cinema-notification-api`:
-     - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (ví dụ Mailtrap / Brevo / Resend SMTP)
+     - Trên Render Free (bị chặn cổng SMTP 25/465/587), ưu tiên điền `MAILTRAP_API_TOKEN` + `MAILTRAP_SANDBOX_ID` để gửi qua HTTPS Port 443 (`sandbox.api.mailtrap.io`); hoặc điền `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` nếu chạy gói trả phí / SMTP không bị chặn, kèm `SMTP_FROM`
      - `CLIENT_URL` & `CORS_ORIGIN` = `https://<your-vercel-app>.vercel.app`
 4. Sau khi `cinema-core-api` khởi động lần đầu (đã chạy `migrate:latest`), vào Render Shell của `cinema-core-api` chạy 1 lần seed dữ liệu mẫu:
    ```bash
