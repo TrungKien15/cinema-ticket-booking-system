@@ -6,11 +6,11 @@ import { bookAndPay, signIn } from './support/ui.js';
 const MOVIE = 'Mai';
 const ROOM = 'Phòng Chiếu 01';
 
-/** "2026-12-30T14:35" → "14:35 30 thg 12, 2026", the way the admin table prints a start time. */
+/** "2026-12-30T14:35" → "14:35 30/12/2026", the way the admin table prints a start time. */
 function tableTime(local) {
   const [date, time] = local.split('T');
   const [year, month, day] = date.split('-');
-  return `${time} ${Number(day)} thg ${Number(month)}, ${year}`;
+  return `${time} ${day}/${month}/${year}`;
 }
 
 // §2.2 flow 5 — the manager schedules a showtime in a room and opens sale, a customer books,
