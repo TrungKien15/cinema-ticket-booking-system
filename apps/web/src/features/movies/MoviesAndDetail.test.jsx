@@ -79,7 +79,7 @@ describe('MoviesPage & MovieDetailPage (Ng1.3)', () => {
     expect(screen.getByText(/Thái Hòa, Quang Tuấn, Hồ Thu Anh/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sao chép link chia sẻ/i })).toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { name: 'CinemaHub Nguyễn Văn Cừ' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'CinemaHub Nguyễn Văn Cừ' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'CinemaHub Thủ Đức' })).toBeInTheDocument();
   });
 
@@ -117,5 +117,14 @@ describe('MoviesPage & MovieDetailPage (Ng1.3)', () => {
       'aria-pressed',
       'true'
     );
+  });
+
+  it('resolves movie.id when navigating by slug (e.g. from SSR share redirect)', async () => {
+    renderWithRouter(<MovieDetailPage />, '/movies/dia-dao-mat-troi-trong-bong-toi', '/movies/:movieId');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /Địa Đạo: Mặt Trời Trong Bóng Tối/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'CinemaHub Nguyễn Văn Cừ' })).toBeInTheDocument();
   });
 });
