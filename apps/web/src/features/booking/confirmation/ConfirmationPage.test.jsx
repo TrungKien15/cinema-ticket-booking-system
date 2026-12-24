@@ -239,4 +239,36 @@ describe('ConfirmationPage & E-Ticket QR (Ng3.3)', () => {
     expect(await screen.findByText('Không thể tải thông tin vé điện tử')).toBeInTheDocument();
     expect(screen.getByText('Không tìm thấy vé theo mã đặt chỗ.')).toBeInTheDocument();
   });
+
+  it('syncs a pending local snapshot to confirmed via lookupBookingTicket and updates sessionStorage', async () => {
+    const pendingSnapshot = buildSampleSnapshot({ status: 'pending', paidAt: null });
+    lookupBookingTicket.mockResolvedValueOnce({
+      bookingCode: pendingSnapshot.bookingCode,
+      movieTitle: pendingSnapshot.movieTitle,
+      cinemaName: pendingSnapshot.cinemaName,
+      cinemaAddress: pendingSnapshot.cinemaAddress,
+      roomName: pendingSnapshot.roomName,
+      format: pendingSnapshot.format,
+      startsAt: pendingSnapshot.startsAt,
+      status: 'confirmed',
+      totalAmountVnd: pendingSnapshot.grandTotal,
+      paidAt: '2026-12-24T08:00:00.000Z',
+      seats: ['E5', 'E6'],
+      showtimeCancelled: false,
+    });
+
+    renderConfirmationRoute({
+      pathname: `/booking/confirmation/${pendingSnapshot.bookingCode}`,
+      state: { booking: pendingSnapshot },
+    });
+
+    expect(await screen.findByText('Đã xác nhận')).toBeInTheDocument();
+    expect(lookupBookingTicket).toHaveBeenCalledWith({ bookingCode: pendingSnapshot.bookingCode });
+
+    const persisted = JSON.parse(
+      window.sessionStorage.getItem(getConfirmationStorageKey(pendingSnapshot.bookingCode))
+    );
+    expect(persisted.status).toBe('confirmed');
+    expect(persisted.paidAt).toBe('2026-12-24T08:00:00.000Z');
+  });
 });

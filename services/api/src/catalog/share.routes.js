@@ -37,7 +37,11 @@ function renderMovieShareHtml(movie, shareUrl) {
   const safeDescription = escapeHtml(
     movie.description || `Xem lịch chiếu phim ${movie.title} (${movie.ageRating}, ${movie.durationMinutes} phút) và đặt vé trực tuyến.`
   );
-  const safePoster = movie.posterUrl ? escapeHtml(movie.posterUrl) : '';
+  const rawPoster = movie.posterUrl ? String(movie.posterUrl).trim() : '';
+  const resolvedPoster = rawPoster.startsWith('/')
+    ? `${env.CLIENT_URL.replace(/\/+$/, '')}${rawPoster}`
+    : rawPoster;
+  const safePoster = resolvedPoster ? escapeHtml(resolvedPoster) : '';
   const safeShareUrl = escapeHtml(shareUrl);
   const targetClientUrl = `${env.CLIENT_URL}/movies/${encodeURIComponent(movie.slug || movie.id)}`;
   const safeClientUrl = escapeHtml(targetClientUrl);

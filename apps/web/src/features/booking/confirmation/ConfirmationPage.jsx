@@ -34,6 +34,7 @@ export function ConfirmationPage() {
   );
 
   const shouldLookup = !localSnapshot && Boolean(bookingCode);
+  const needsPendingSync = Boolean(bookingCode) && localSnapshot?.status === 'pending';
   const {
     data: lookedUpTicket,
     isLoading,
@@ -41,17 +42,57 @@ export function ConfirmationPage() {
   } = useQuery({
     queryKey: ['confirmation-ticket', bookingCode],
     queryFn: () => lookupBookingTicket({ bookingCode }),
-    enabled: shouldLookup,
+    enabled: shouldLookup || needsPendingSync,
     retry: false,
     staleTime: 60 * 1000,
+    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 1500 : false),
   });
 
   const ticket = useMemo(() => {
-    const source = localSnapshot || lookedUpTicket || null;
+    if (localSnapshot) {
+      const merged =
+        lookedUpTicket && lookedUpTicket.status !== localSnapshot.status
+          ? {
+              ...localSnapshot,
+              status: lookedUpTicket.status || localSnapshot.status,
+              paidAt: lookedUpTicket.paidAt || localSnapshot.paidAt,
+              showtimeCancelled: Boolean(lookedUpTicket.showtimeCancelled),
+            }
+          : localSnapshot;
+      return normalizeConfirmationTicket(merged, bookingCode);
+    }
+
+    const source = lookedUpTicket || null;
     if (!source) {
       return bookingCode ? normalizeConfirmationTicket({ bookingCode }, bookingCode) : null;
     }
     return normalizeConfirmationTicket(source, bookingCode);
+  }, [bookingCode, localSnapshot, lookedUpTicket]);
+
+  useEffect(() => {
+    if (
+      !bookingCode ||
+      !localSnapshot ||
+      localSnapshot.status !== 'pending' ||
+      !lookedUpTicket?.status ||
+      lookedUpTicket.status === 'pending'
+    ) {
+      return;
+    }
+
+    try {
+      window.sessionStorage.setItem(
+        getConfirmationStorageKey(bookingCode),
+        JSON.stringify({
+          ...localSnapshot,
+          status: lookedUpTicket.status,
+          paidAt: lookedUpTicket.paidAt || localSnapshot.paidAt,
+          showtimeCancelled: Boolean(lookedUpTicket.showtimeCancelled),
+        }),
+      );
+    } catch {
+      // Ignore storage errors
+    }
   }, [bookingCode, localSnapshot, lookedUpTicket]);
 
   useEffect(() => {
@@ -62,7 +103,7 @@ export function ConfirmationPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
-      {isLoading ? (
+      {shouldLookup && isLoading ? (
         <Card className="space-y-4 rounded-2xl border-white/[0.08] bg-[#11141C] p-6 shadow-none">
           <Skeleton className="h-7 w-56 bg-white/10" />
           <Skeleton className="h-4 w-80 bg-white/10" />

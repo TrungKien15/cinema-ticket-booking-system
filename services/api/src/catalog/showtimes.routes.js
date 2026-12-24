@@ -22,7 +22,7 @@ export function createShowtimesRouter() {
 
   router.get('/', validateQuery(showtimeQuerySchema), async (req, res, next) => {
     try {
-      const { items, meta } = await listShowtimes(req.validatedQuery);
+      const { items, meta } = await listShowtimes({ ...req.validatedQuery, upcomingOnly: true });
       return sendSuccess(res, 200, items, meta);
     } catch (err) {
       return next(err);

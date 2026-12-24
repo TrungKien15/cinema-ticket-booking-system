@@ -159,5 +159,6 @@ export function useBookingPaymentStatus(
     enabled: Boolean(bookingId) && (options.enabled ?? true),
     staleTime: 0,
     retry: false,
+    refetchInterval: options.refetchInterval ?? false,
   });
 }

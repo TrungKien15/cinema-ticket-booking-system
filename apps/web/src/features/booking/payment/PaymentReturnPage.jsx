@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useBookingPaymentStatus } from '@/api/paymentApi';
@@ -9,9 +9,13 @@ import { AuthContext } from '@/features/auth/AuthContext';
 import { clearPersistedBookingState } from '../context/bookingReducer';
 import { getConfirmationStorageKey } from './paymentConfig';
 
+const PENDING_POLL_INTERVAL_MS = 1500;
+const PENDING_POLL_TIMEOUT_MS = 15_000;
+
 export function PaymentReturnPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const [pollTimedOut, setPollTimedOut] = useState(false);
   const auth = useContext(AuthContext) || {
     status: 'anonymous',
     isAuthenticated: false,
@@ -23,15 +27,34 @@ export function PaymentReturnPage() {
   const showtimeId = searchParams.get('showtimeId') || '';
   const bookingCodeParam = searchParams.get('bookingCode') || '';
 
-  const { data, isLoading, isError, error } = useBookingPaymentStatus({
-    bookingId,
-    holdToken,
-    bookingCode: bookingCodeParam,
-    accessToken: auth.isAuthenticated ? auth.accessToken : null,
-  });
+  const { data, isLoading, isError, error } = useBookingPaymentStatus(
+    {
+      bookingId,
+      holdToken,
+      bookingCode: bookingCodeParam,
+      accessToken: auth.isAuthenticated ? auth.accessToken : null,
+    },
+    {
+      refetchInterval: (query) =>
+        !pollTimedOut && query.state.data?.status === 'pending'
+          ? PENDING_POLL_INTERVAL_MS
+          : false,
+    }
+  );
 
-  const isConfirmed = data?.status === 'confirmed' || data?.status === 'paid';
+  const isConfirmed = data?.status === 'confirmed' || data?.status === 'paid' || data?.status === 'checked_in';
+  const isPendingConfirmation = data?.status === 'pending' && !pollTimedOut;
   const resolvedCode = data?.bookingCode || bookingCodeParam;
+
+  useEffect(() => {
+    if (data?.status !== 'pending' || pollTimedOut) {
+      return undefined;
+    }
+    const timer = globalThis.setTimeout(() => {
+      setPollTimedOut(true);
+    }, PENDING_POLL_TIMEOUT_MS);
+    return () => globalThis.clearTimeout(timer);
+  }, [data?.status, pollTimedOut]);
 
   useEffect(() => {
     if (!isConfirmed || !resolvedCode) {
@@ -54,10 +77,12 @@ export function PaymentReturnPage() {
           roomName: data.roomName ?? '',
           format: data.format ?? '',
           startsAt: data.startsAt ?? null,
+          status: data.status,
           seats: Array.isArray(data.seats) ? data.seats : [],
           combos: Array.isArray(data.combos) ? data.combos : [],
           grandTotal: data.totalAmountVnd ?? 0,
           paidAt: data.paidAt ?? new Date().toISOString(),
+          ...(data.verificationToken ? { verificationToken: data.verificationToken } : {}),
         })
       );
     } catch {
@@ -111,7 +136,7 @@ export function PaymentReturnPage() {
     );
   }
 
-  if (isLoading) {
+  if (isLoading || isPendingConfirmation) {
     return (
       <Card className="mx-auto max-w-lg rounded-2xl border-white/[0.08] bg-[#11141C] text-[#EEF0F5] shadow-none">
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
