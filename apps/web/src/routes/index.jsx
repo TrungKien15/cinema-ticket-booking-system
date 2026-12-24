@@ -87,6 +87,14 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('@/features/booking/TicketLookupPage')).TicketLookupPage }),
       },
       {
+        path: 'account',
+        lazy: async () => ({ Component: (await import('@/features/account/AccountLayout')).AccountLayout }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await import('@/features/account/ProfilePage')).ProfilePage }) },
+          { path: 'bookings', lazy: async () => ({ Component: (await import('@/features/account/BookingHistoryPage')).BookingHistoryPage }) },
+        ],
+      },
+      {
         path: 'login',
         lazy: async () => ({ Component: (await import('@/features/auth/LoginPage')).LoginPage }),
       },

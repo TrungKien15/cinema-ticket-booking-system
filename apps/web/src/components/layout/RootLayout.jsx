@@ -11,7 +11,8 @@ export function RootLayout() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/', { replace: true });
+    // The account pages send signed-out visitors to the login page themselves.
+    if (!pathname.startsWith('/account')) navigate('/', { replace: true });
   };
 
   useEffect(() => {
