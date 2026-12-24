@@ -75,11 +75,6 @@ test.describe.serial('showtime operations', () => {
   });
 
   test('staff checks the ticket in by booking code', async () => {
-    // Known backend bug on dev: POST /staff/check-in answers 500 for every code, because the
-    // booking query locks with FOR UPDATE across a LEFT JOIN on users, which Postgres rejects.
-    // Fix in services/api (lock only bookings: .forUpdate('b')), then delete this line.
-    test.fail(true, 'POST /staff/check-in returns 500: FOR UPDATE on the nullable side of an outer join');
-
     await signIn(staff, ACCOUNTS.staff);
     await staff.goto('/staff/check-in');
     await staff.getByRole('button', { name: 'Nhập mã' }).click();
