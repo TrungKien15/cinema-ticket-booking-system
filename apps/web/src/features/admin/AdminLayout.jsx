@@ -50,7 +50,8 @@ export function AdminLayout() {
     { to: '/admin/catalog/movies', label: 'Phim', icon: Film },
     { to: '/admin/catalog/rooms', label: 'Phòng chiếu', icon: Building2 },
     { to: '/admin/catalog/pricing', label: 'Bảng giá vé', icon: LayoutDashboard },
-    { to: '/admin/catalog/combos', label: 'Combo bắp nước', icon: Popcorn },
+    // Combos are shared by every cinema, so only an admin sets them up.
+    ...(manager ? [] : [{ to: '/admin/catalog/combos', label: 'Combo bắp nước', icon: Popcorn }]),
     { to: '/admin/showtimes', label: 'Suất chiếu', icon: CalendarDays },
     { to: '/admin/reports', label: 'Doanh thu', icon: ChartColumn },
     { to: '/staff/check-in', label: 'Soát vé', icon: ScanLine },

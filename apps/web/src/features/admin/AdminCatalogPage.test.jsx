@@ -167,6 +167,12 @@ describe('Admin catalog screens', () => {
     });
   });
 
+  it('keeps combos out of reach of a manager', () => {
+    openPage('/admin/catalog/combos', 'manager');
+    expect(screen.getByRole('heading', { name: 'Không tìm thấy danh mục' })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('takes a combo off sale', async () => {
     openPage('/admin/catalog/combos');
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa Combo Solo' }));

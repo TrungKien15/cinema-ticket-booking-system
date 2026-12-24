@@ -138,7 +138,8 @@ export const catalogConfig = {
     ],
   },
   combos: {
-    title: 'Combo bắp nước', singular: 'combo', createSchema: adminComboFormSchema, updateSchema: adminComboFormSchema,
+    title: 'Combo bắp nước', singular: 'combo', adminOnly: true,
+    createSchema: adminComboFormSchema, updateSchema: adminComboFormSchema,
     rowSchema: adminComboRowSchema.extend({ imageUrl: z.string().nullish() }),
     defaults: { name: '', description: '', priceVnd: 79000, imageUrl: '', isActive: true },
     statuses: activeStatuses,

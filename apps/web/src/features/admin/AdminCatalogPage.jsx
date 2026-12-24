@@ -25,8 +25,9 @@ function CatalogFilter({ id, label, value, options, onChange }) {
 
 export function AdminCatalogPage() {
   const { resource } = useParams();
+  const { user } = useOutletContext();
   const config = Object.hasOwn(catalogConfig, resource) ? catalogConfig[resource] : null;
-  if (!config) return <h1 className="text-2xl font-bold">Không tìm thấy danh mục</h1>;
+  if (!config || (config.adminOnly && user.role !== 'admin')) return <h1 className="text-2xl font-bold">Không tìm thấy danh mục</h1>;
   return <CatalogTable key={resource} resource={resource} config={config} />;
 }
 

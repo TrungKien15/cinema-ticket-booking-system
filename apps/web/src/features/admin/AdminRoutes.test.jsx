@@ -61,6 +61,7 @@ describe('Admin portal routes', () => {
     openPortal('/admin/cinemas');
     expect(await screen.findByRole('link', { name: 'Rạp của tôi' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Cụm rạp' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Combo bắp nước' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: cinema.name })).toBeInTheDocument();
   });
 
