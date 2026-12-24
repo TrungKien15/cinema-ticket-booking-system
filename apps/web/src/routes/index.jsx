@@ -16,6 +16,7 @@ export const router = createBrowserRouter([
       { path: 'catalog/:resource', lazy: async () => ({ Component: (await import('@/features/admin/AdminCatalogPage')).AdminCatalogPage }) },
       { path: 'rooms/:roomId/seats', lazy: async () => ({ Component: (await import('@/features/admin/RoomSeatsPage')).RoomSeatsPage }) },
       { path: 'showtimes', lazy: async () => ({ Component: (await import('@/features/admin/AdminShowtimesPage')).AdminShowtimesPage }) },
+      { path: 'bookings', lazy: async () => ({ Component: (await import('@/features/admin/AdminBookingsPage')).AdminBookingsPage }) },
       { path: 'reports', lazy: async () => ({ Component: (await import('@/features/admin/reports/AdminRevenuePage')).AdminRevenuePage }) },
       { path: 'cinemas', lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminCinemas }) },
       { path: 'cinemas/:cinemaId', lazy: async () => ({ Component: (await import('@/features/admin/AdminPages')).AdminCinema }) },
