@@ -17,6 +17,8 @@ function roundTo5000(amount) {
   return Math.round(amount / 5000) * 5000;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export function MovieDetailPage() {
   const { movieId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,15 +31,22 @@ export function MovieDetailPage() {
   const slot = searchParams.get('slot') || 'all';
 
   const { data: movie, isLoading: movieLoading } = useMovie(movieId);
+  const resolvedMovieId = movie?.id || (UUID_PATTERN.test(movieId || '') ? movieId : '');
   const { data: cinemas = [] } = useCinemas();
-  const { data: allMovieShowtimes = [] } = useShowtimes({ movieId });
-  const { data: showtimes = [], isLoading: showtimesLoading } = useShowtimes({
-    movieId,
-    cinemaId: cinema,
-    date,
-    format,
-    slot,
-  });
+  const { data: allMovieShowtimes = [] } = useShowtimes(
+    { movieId: resolvedMovieId },
+    { enabled: Boolean(resolvedMovieId) }
+  );
+  const { data: showtimes = [], isLoading: showtimesLoading } = useShowtimes(
+    {
+      movieId: resolvedMovieId,
+      cinemaId: cinema,
+      date,
+      format,
+      slot,
+    },
+    { enabled: Boolean(resolvedMovieId) }
+  );
 
   const availableDates = useMemo(() => {
     const unique = new Set(allMovieShowtimes.map((s) => getDateKeyVN(s.startsAt)));
