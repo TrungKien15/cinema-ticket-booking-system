@@ -34,7 +34,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/login" className="text-slate-400 transition-colors hover:text-[#EEF0F5]">
+                <Link to="/account" className="text-slate-400 transition-colors hover:text-[#EEF0F5]">
                   Tài khoản thành viên
                 </Link>
               </li>

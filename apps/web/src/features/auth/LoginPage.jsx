@@ -7,7 +7,7 @@ import { useAuth } from './AuthContext';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';
 
 // Only same-app paths that pages set on purpose; never an external URL.
-const RETURN_PATHS = new Set(['/admin', '/staff/check-in']);
+const RETURN_PATHS = new Set(['/admin', '/staff/check-in', '/account', '/account/bookings']);
 function returnPath(state) {
   if (RETURN_PATHS.has(state?.returnTo)) return state.returnTo;
   return state?.returnToAdmin ? '/admin' : '/';
@@ -36,6 +36,11 @@ export function LoginPage() {
         {state?.emailVerified && (
           <p role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
             Email đã được xác thực. Bạn có thể đăng nhập.
+          </p>
+        )}
+        {state?.passwordChanged && (
+          <p role="status" className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+            Đã đổi mật khẩu. Vui lòng đăng nhập lại.
           </p>
         )}
         <AuthField

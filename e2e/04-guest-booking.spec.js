@@ -32,6 +32,19 @@ test('guest books without an account and looks the ticket up by code', async ({ 
     await expect(ticket.getByText('Đã thanh toán')).toBeVisible();
   });
 
+  await test.step('cancel the ticket with the booking email', async () => {
+    await page.getByRole('button', { name: 'Hủy vé' }).click();
+    const dialog = page.getByRole('dialog', { name: `Hủy vé ${bookingCode}?` });
+    await dialog.getByLabel(/Email đã dùng khi đặt vé/).fill('someone.else@example.test');
+    await dialog.getByRole('button', { name: 'Xác nhận hủy vé' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Không tìm thấy đơn đặt vé');
+
+    await dialog.getByLabel(/Email đã dùng khi đặt vé/).fill(contact.email);
+    await dialog.getByRole('button', { name: 'Xác nhận hủy vé' }).click();
+    await expect(page.getByRole('status')).toContainText(`Đã hủy vé ${bookingCode}`);
+    await expect(page.getByRole('region', { name: movie.title }).getByText('Đã hủy')).toBeVisible();
+  });
+
   await test.step('an unknown code is reported, not shown', async () => {
     await page.getByRole('textbox', { name: 'Mã đặt chỗ' }).fill('CIN00000000');
     await page.getByRole('button', { name: 'Tra cứu vé' }).click();
