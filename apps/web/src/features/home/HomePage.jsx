@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Armchair, QrCode, ShieldCheck, Ticket } from 'lucide-react';
 import { useMovies } from '@/api/movieApi';
 import { ScrollReveal } from '@/components/motion';

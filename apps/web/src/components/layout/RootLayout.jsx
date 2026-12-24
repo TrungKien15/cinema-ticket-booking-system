@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Header } from './Header';
 import { Footer } from './Footer';

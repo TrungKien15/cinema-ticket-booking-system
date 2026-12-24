@@ -1,7 +1,7 @@
 import { loginSchema } from '@cinema/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useAuth } from './AuthContext';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { m } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { SPRING_TAB } from '@/components/motion';

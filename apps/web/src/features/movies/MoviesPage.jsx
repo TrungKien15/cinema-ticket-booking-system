@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { m } from 'motion/react';
 import { Calendar, Clock, Film, RotateCcw, Star, Ticket } from 'lucide-react';
 import { useMovies } from '@/api/movieApi';

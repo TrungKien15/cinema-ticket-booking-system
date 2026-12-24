@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router';
 import { Film, LogOut, Menu, Search, Ticket, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SearchAutocomplete } from '@/features/movies/SearchAutocomplete';

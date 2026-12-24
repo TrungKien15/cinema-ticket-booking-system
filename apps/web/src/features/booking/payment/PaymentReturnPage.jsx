@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useBookingPaymentStatus } from '@/api/paymentApi';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

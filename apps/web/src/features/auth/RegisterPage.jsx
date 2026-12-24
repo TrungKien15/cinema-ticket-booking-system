@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { registerSchema } from '@cinema/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';
 import { registerAccount } from './authApi';

@@ -1,6 +1,6 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import { ArrowLeft, Calendar, Check, Clock, MapPin, Timer } from 'lucide-react';
 import { releaseSeats } from '@/api/bookingApi';
 import { useShowtime } from '@/api/showtimeApi';
