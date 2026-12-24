@@ -5,7 +5,7 @@ in Chromium against the real APIs, database and Mailpit, so they run on the Dock
 
 | Spec | Flow |
 | --- | --- |
-| `01-system-setup.spec.js` | Admin: cinema → room and seat map → movie → pricing → showtime that customers can see |
+| `01-system-setup.spec.js` | Admin: cinema → room and seat map → movie and genres → pricing → combos → showtime that customers can see |
 | `02-registration.spec.js` | Register → verify the email from Mailpit → sign in |
 | `03-customer-booking.spec.js` | Signed-in customer: find movie → showtime → seats → combo → pay → e-ticket and email |
 | `04-guest-booking.spec.js` | Guest: book and pay without an account → e-ticket email → look the ticket up by code |
