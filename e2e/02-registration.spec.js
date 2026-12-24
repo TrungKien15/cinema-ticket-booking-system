@@ -54,8 +54,10 @@ test.describe.serial('registration', () => {
     await signIn(page, account.email, account.password);
   });
 
-  test.fixme('customer views the booking history', async () => {
-    // Missing: there is no customer booking-history endpoint (e.g. GET /bookings/me) in the
-    // core API, and so no "Lịch sử đặt vé" page in the web app yet.
+  test('customer views the profile and the booking history', async () => {
+    await page.getByRole('banner').getByRole('link', { name: 'Tài khoản' }).click();
+    await expect(page.getByRole('main').getByText(account.email)).toBeVisible();
+    await page.getByRole('link', { name: 'Lịch sử đặt vé' }).click();
+    await expect(page.getByText('Bạn chưa đặt vé nào.')).toBeVisible();
   });
 });

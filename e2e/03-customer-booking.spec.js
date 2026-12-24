@@ -36,4 +36,15 @@ test('customer books a ticket and receives the e-ticket', async ({ page, request
     const email = await waitForEmail(request, ACCOUNTS.customer, /Vé điện tử/, { containing: bookingCode });
     expect(`${email.HTML}${email.Text}`).toContain(bookingCode);
   });
+
+  await test.step('the booking history lists the ticket and cancels it', async () => {
+    await page.goto('/account/bookings');
+    await expect(page.getByText(bookingCode, { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: `Hủy vé ${bookingCode}` }).click();
+    const dialog = page.getByRole('dialog', { name: `Hủy vé ${bookingCode}?` });
+    await expect(dialog.getByText(/^Hoàn tiền dự kiến:/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Xác nhận hủy vé' }).click();
+    await expect(page.getByRole('status')).toContainText(`Đã hủy vé ${bookingCode}`);
+    await expect(page.getByRole('button', { name: `Hủy vé ${bookingCode}` })).toHaveCount(0);
+  });
 });
