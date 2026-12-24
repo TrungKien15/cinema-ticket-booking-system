@@ -11,8 +11,7 @@ in Chromium against the real APIs, database and Mailpit, so they run on the Dock
 | `04-guest-booking.spec.js` | Guest: book and pay without an account → e-ticket email → look the ticket up by code |
 | `05-showtime-operations.spec.js` | Manager schedules a showtime → customer books → staff checks in → started → completed |
 
-Steps that the product cannot do yet are marked `test.fixme` with the missing API in the test body,
-and the staff check-in step is marked `test.fail` until the backend bug noted there is fixed.
+Steps that the product cannot do yet are marked `test.fixme` with the missing API in the test body.
 Every run creates its own cinema, room, movie, showtimes and accounts, so the suite can run again
 on the same database.
 
