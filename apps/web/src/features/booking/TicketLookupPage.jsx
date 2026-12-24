@@ -3,15 +3,19 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Search, Ticket } from 'lucide-react';
 import { bookingLookupSchema } from '@cinema/shared';
+import { cancelBookingByCode } from '@/api/bookingCancelApi';
 import { bookingLookupErrorMessage, lookupBookingTicket } from '@/api/bookingLookupApi';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { CancelBookingDialog, CancellationNotice } from './CancelBookingDialog';
 import { TicketDetails } from './TicketDetails';
 import './ticket-print.css';
 
 export function TicketLookupPage() {
   const [ticket, setTicket] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancellation, setCancellation] = useState(null);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(bookingLookupSchema),
     defaultValues: { bookingCode: '' },
@@ -19,11 +23,19 @@ export function TicketLookupPage() {
 
   async function submit(input) {
     setTicket(null);
+    setCancellation(null);
     try {
       setTicket(await lookupBookingTicket(input));
     } catch (error) {
       setError('root', { message: bookingLookupErrorMessage(error) });
     }
+  }
+
+  async function cancelTicket({ customerEmail, reason }) {
+    const result = await cancelBookingByCode({ bookingCode: ticket.bookingCode, customerEmail, reason });
+    setTicket({ ...ticket, status: result.status });
+    setCancellation(result);
+    setCancelling(false);
   }
 
   const codeError = errors.bookingCode?.message;
@@ -41,7 +53,7 @@ export function TicketLookupPage() {
                 Tra cứu vé đặt
               </h1>
               <p id="booking-code-hint" className="mt-1 text-sm leading-6 text-slate-400">
-                Nhập mã đặt chỗ trong email xác nhận để xem thông tin vé và thanh toán.
+                Nhập mã đặt chỗ trong email xác nhận để xem thông tin vé, in vé hoặc hủy vé.
               </p>
             </div>
           </div>
@@ -75,7 +87,11 @@ export function TicketLookupPage() {
         </Card>
       </section>
 
-      {ticket && !isSubmitting && <TicketDetails ticket={ticket} />}
+      {cancellation && !isSubmitting && <CancellationNotice result={cancellation} />}
+      {ticket && !isSubmitting && <TicketDetails ticket={ticket} onCancelRequest={() => setCancelling(true)} />}
+      {ticket && cancelling && (
+        <CancelBookingDialog ticket={ticket} askEmail onCancel={cancelTicket} onClose={() => setCancelling(false)} />
+      )}
     </div>
   );
 }
