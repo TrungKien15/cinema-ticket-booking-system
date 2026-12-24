@@ -157,6 +157,7 @@ describe('Catalog & Showtimes API (K2.1)', () => {
         date: '2026-12-20',
         format: '2D',
         slot: 'evening',
+        upcomingOnly: true,
       })
     );
 

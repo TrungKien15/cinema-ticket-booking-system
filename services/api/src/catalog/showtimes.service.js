@@ -97,6 +97,7 @@ export async function listShowtimes({
   format,
   slot,
   status = 'on_sale',
+  upcomingOnly = false,
 }) {
   const baseQuery = db('showtimes')
     .join('cinemas', 'cinemas.id', 'showtimes.cinema_id')
@@ -105,6 +106,9 @@ export async function listShowtimes({
 
   if (status && status !== 'all') {
     baseQuery.where('showtimes.status', status);
+  }
+  if (upcomingOnly) {
+    baseQuery.where('showtimes.starts_at', '>', db.fn.now());
   }
   if (movieId) baseQuery.where('showtimes.movie_id', movieId);
   if (cinemaId) baseQuery.where('showtimes.cinema_id', cinemaId);

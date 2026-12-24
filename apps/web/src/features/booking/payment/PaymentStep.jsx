@@ -45,6 +45,33 @@ const METHOD_ICONS = {
   card: CreditCard,
 };
 
+async function syncPaymentConfirmation({ bookingId, holdToken, bookingCode, accessToken }) {
+  const maxAttempts = 5;
+  let latestTicket = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      latestTicket = await getBookingPaymentStatus({
+        bookingId,
+        holdToken,
+        bookingCode,
+        accessToken,
+      });
+      if (latestTicket?.status === 'confirmed' || latestTicket?.status === 'checked_in') {
+        return latestTicket;
+      }
+    } catch {
+      // Non-blocking: webhook confirmation may still be in flight
+    }
+
+    if (attempt < maxAttempts - 1) {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, 600));
+    }
+  }
+
+  return latestTicket;
+}
+
 export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
   const navigate = useNavigate();
   const {
@@ -106,16 +133,12 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
 
         let syncedTicket = null;
         if (!USE_MOCK && resolvedBookingId) {
-          try {
-            syncedTicket = await getBookingPaymentStatus({
-              bookingId: resolvedBookingId,
-              holdToken: state.holdToken,
-              bookingCode: resolvedCode,
-              accessToken,
-            });
-          } catch {
-            // Non-blocking: webhook confirmation may still be in flight; fall back to local snapshot
-          }
+          syncedTicket = await syncPaymentConfirmation({
+            bookingId: resolvedBookingId,
+            holdToken: state.holdToken,
+            bookingCode: resolvedCode,
+            accessToken,
+          });
         }
 
         const snapshot = {
@@ -127,7 +150,7 @@ export function PaymentStep({ showtime, onHoldExpired, onCancelSession }) {
           roomName: syncedTicket?.roomName ?? showtime?.roomName ?? '',
           format: syncedTicket?.format ?? showtime?.format ?? '',
           startsAt: syncedTicket?.startsAt ?? showtime?.startsAt ?? null,
-          status: syncedTicket?.status || 'confirmed',
+          status: syncedTicket?.status || (USE_MOCK ? 'confirmed' : 'pending'),
           seats: state.selectedSeats,
           combos: state.selectedCombos,
           customerInfo: state.customerInfo,

@@ -14,6 +14,7 @@ function toIso(value) {
 }
 
 export async function checkInBooking({ bookingCode, verificationToken = null, staffUser }) {
+  const normalizedCode = String(bookingCode || '').trim().toUpperCase();
   return db.transaction(async (trx) => {
     const booking = await trx('bookings as b')
       .join('showtimes as st', 'st.id', 'b.showtime_id')
@@ -21,7 +22,7 @@ export async function checkInBooking({ bookingCode, verificationToken = null, st
       .join('rooms as r', 'r.id', 'st.room_id')
       .join('cinemas as c', 'c.id', 'b.cinema_id')
       .leftJoin('users as u', 'u.id', 'b.user_id')
-      .where('b.booking_code', bookingCode)
+      .where('b.booking_code', normalizedCode)
       .forUpdate('b')
       .first(
         'b.id',

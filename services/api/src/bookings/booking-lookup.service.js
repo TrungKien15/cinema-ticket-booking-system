@@ -68,8 +68,9 @@ export async function listMyBookings({ userId, page = 1, pageSize = 20, status =
 }
 
 export async function findBookingTicket(bookingCode) {
+  const normalizedCode = String(bookingCode || '').trim().toUpperCase();
   const booking = await bookingTicketQuery()
-    .where('booking.booking_code', bookingCode)
+    .where('booking.booking_code', normalizedCode)
     .select({
       bookingCode: 'booking.booking_code',
       movieTitle: 'movie.title',

@@ -47,6 +47,24 @@ describe('SSR Share Route (K2.2 - GET /share/movies/:id)', () => {
     expect(res.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 
+  it('resolves relative posterUrl against CLIENT_URL for og:image', async () => {
+    mockGetMovieByIdOrSlug.mockResolvedValue({
+      id: '55555555-5555-4555-8555-555555555501',
+      slug: 'mai',
+      title: 'Mai',
+      description: 'Mô tả phim Mai',
+      durationMinutes: 131,
+      ageRating: 'T18',
+      posterUrl: '/posters/mai.svg',
+      genres: ['Tâm lý'],
+    });
+
+    const res = await request(app).get('/share/movies/mai');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/posters\/mai\.svg" \/>/);
+  });
+
   it('returns 404 HTML when movie does not exist', async () => {
     mockGetMovieByIdOrSlug.mockRejectedValue(
       new AppError(404, 'MOVIE_NOT_FOUND', 'Không tìm thấy phim yêu cầu')

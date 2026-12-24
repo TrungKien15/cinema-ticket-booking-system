@@ -305,6 +305,25 @@ describe('PaymentStep & PaymentReturnPage (Ng3.2)', () => {
     expect(window.sessionStorage.getItem(getBookingStorageKey(SHOWTIME_ID))).toBeNull();
   });
 
+  it('keeps verifying spinner on PaymentReturnPage while status is still pending webhook delivery', () => {
+    paymentApi.useBookingPaymentStatus.mockReturnValueOnce({
+      isLoading: false,
+      isError: false,
+      data: {
+        bookingId: 'bk-ret-pending',
+        bookingCode: 'CINPEND1',
+        status: 'pending',
+      },
+    });
+
+    renderPaymentReturn(
+      `/booking/payment-return?bookingId=bk-ret-pending&bookingCode=CINPEND1&showtimeId=${SHOWTIME_ID}`
+    );
+
+    expect(screen.getByText(/Đang xác minh kết quả thanh toán/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Xác minh thanh toán không thành công/i)).not.toBeInTheDocument();
+  });
+
   it('disables payment method radios, outcome select, and cancel button while payment is pending', () => {
     paymentApi.usePayBooking.mockReturnValue({
       isPending: true,
