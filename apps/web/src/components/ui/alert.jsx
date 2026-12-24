@@ -1,11 +1,11 @@
 import { cn } from '@/lib/utils';
 
 const ALERT_VARIANTS = {
-  default: 'border-slate-200 bg-slate-50 text-slate-900',
-  info: 'border-indigo-200 bg-indigo-50 text-indigo-950',
-  warning: 'border-amber-300 bg-amber-50 text-amber-950',
-  destructive: 'border-rose-300 bg-rose-50 text-rose-950',
-  success: 'border-emerald-300 bg-emerald-50 text-emerald-950',
+  default: 'border-white/10 bg-white/[0.04] text-[#EEF0F5]',
+  info: 'border-sky-500/25 bg-sky-500/10 text-sky-200',
+  warning: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
+  destructive: 'border-rose-500/30 bg-rose-500/10 text-rose-200',
+  success: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
 };
 
 export function Alert({ className, variant = 'default', role = 'status', ...props }) {

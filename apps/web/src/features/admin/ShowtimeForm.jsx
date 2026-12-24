@@ -15,7 +15,7 @@ export function SchedulingDialog({ title, onClose, busy, children }) {
   return (
     <dialog ref={dialog} aria-labelledby="showtime-dialog-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/40 sm:p-6">
+      className="m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-xl overflow-y-auto rounded-xl border border-white/[0.08] bg-[#11141C] p-5 text-[#EEF0F5] shadow-xl backdrop:bg-black/70 sm:p-6">
       <h2 id="showtime-dialog-title" className="mb-4 text-xl font-bold">{title}</h2>
       {children}
     </dialog>
@@ -59,13 +59,13 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
   }
 
   function validation(name) {
-    return errors[name] && <p id={`showtime-${name}-error`} className="text-sm text-rose-700">Vui lòng kiểm tra giá trị đã nhập.</p>;
+    return errors[name] && <p id={`showtime-${name}-error`} className="text-sm text-rose-300">Vui lòng kiểm tra giá trị đã nhập.</p>;
   }
 
   return (
     <SchedulingDialog title="Tạo suất chiếu" onClose={onClose} busy={isSubmitting}>
       <form noValidate onSubmit={handleSubmit(submit)} className="space-y-4">
-        <p className="text-sm text-slate-600">Suất chiếu được mở bán ngay khi tạo. Giờ kết thúc được tính theo thời lượng phim.</p>
+        <p className="text-sm text-slate-400">Suất chiếu được mở bán ngay khi tạo. Giờ kết thúc được tính theo thời lượng phim.</p>
         <fieldset disabled={isSubmitting} className="space-y-4">
           <div className="space-y-1.5">
             <label htmlFor="showtime-cinemaId" className="block text-sm font-medium">Rạp chiếu</label>
@@ -86,9 +86,9 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
               {!movies.isError && movies.data?.items.map((item) => <option key={item.id} value={item.id}>{item.title} · {item.durationMinutes} phút</option>)}
             </Select>
             {validation('movieId')}
-            {movies.isFetching ? <p role="status" className="text-sm text-slate-600">Đang tải phim…</p>
+            {movies.isFetching ? <p role="status" className="text-sm text-slate-400">Đang tải phim…</p>
               : movies.isError ? <p role="alert">Chưa thể tải phim. <Button variant="outline" size="sm" onClick={() => movies.refetch()}>Tải lại phim</Button></p>
-                : movies.data?.items.length === 0 && <p className="text-sm text-slate-600">Không tìm thấy phim phù hợp.</p>}
+                : movies.data?.items.length === 0 && <p className="text-sm text-slate-400">Không tìm thấy phim phù hợp.</p>}
             {movies.data?.meta.totalPages > 1 && (
               <div className="flex items-center justify-between gap-2 text-sm">
                 <Button size="sm" variant="outline" disabled={page <= 1 || movies.isFetching} onClick={() => { setPage(page - 1); setValue('movieId', ''); }}>Phim trước</Button>
@@ -104,9 +104,9 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
               {!rooms.isError && rooms.data?.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.format}</option>)}
             </Select>
             {validation('roomId')}
-            {rooms.isFetching ? <p role="status" className="text-sm text-slate-600">Đang tải phòng…</p>
+            {rooms.isFetching ? <p role="status" className="text-sm text-slate-400">Đang tải phòng…</p>
               : rooms.isError ? <p role="alert">Chưa thể tải phòng. <Button variant="outline" size="sm" onClick={() => rooms.refetch()}>Tải lại phòng</Button></p>
-                : rooms.data?.length === 0 && <p className="text-sm text-slate-600">Rạp chưa có phòng đang hoạt động.</p>}
+                : rooms.data?.length === 0 && <p className="text-sm text-slate-400">Rạp chưa có phòng đang hoạt động.</p>}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -121,8 +121,8 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
             </div>
           </div>
         </fieldset>
-        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-        <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        <div className="flex justify-end gap-2 border-t border-white/[0.08] pt-4">
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>Hủy</Button>
           <Button type="submit" disabled={isSubmitting || loading || rooms.isError || movies.isError}>{isSubmitting ? 'Đang tạo…' : 'Tạo và mở bán'}</Button>
         </div>

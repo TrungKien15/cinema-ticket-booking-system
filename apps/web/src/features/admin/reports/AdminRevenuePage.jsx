@@ -23,9 +23,9 @@ function readFilters(search, user) {
 function StatTile({ label, value, hint }) {
   return (
     <Card className="p-5">
-      <p className="text-sm text-slate-600">{label}</p>
+      <p className="text-sm text-slate-400">{label}</p>
       <p className="mt-2 text-2xl font-bold tabular-nums sm:text-3xl">{value}</p>
-      {hint && <p className="mt-1 text-sm text-slate-500">{hint}</p>}
+      {hint && <p className="mt-1 text-sm text-slate-400">{hint}</p>}
     </Card>
   );
 }
@@ -72,7 +72,7 @@ export function AdminRevenuePage() {
     <>
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Báo cáo doanh thu</h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-slate-400">
           {manager ? cinemas[0]?.name ?? 'Rạp được phân công' : 'Doanh thu từ vé đã thanh toán, theo ngày chiếu (giờ Việt Nam).'}
         </p>
       </div>
@@ -111,15 +111,15 @@ export function AdminRevenuePage() {
       {rangeError ? (
         <p role="alert" className="text-sm text-red-600">{query.from && query.to ? rangeError : 'Chọn đủ ngày bắt đầu và ngày kết thúc.'}</p>
       ) : report.isPending ? (
-        <p role="status" className="py-6 text-slate-600">Đang tải báo cáo…</p>
+        <p role="status" className="py-6 text-slate-400">Đang tải báo cáo…</p>
       ) : report.isError ? (
         <Card className="space-y-3 p-5">
-          <p role="alert" className="text-sm text-slate-700">{revenueReportErrorMessage(report.error)}</p>
+          <p role="alert" className="text-sm text-slate-300">{revenueReportErrorMessage(report.error)}</p>
           <Button variant="outline" onClick={() => report.refetch()}>Thử lại</Button>
         </Card>
       ) : (
         <>
-          <p className="text-sm text-slate-600">Từ {formatDateVN(data.from)} đến {formatDateVN(data.to)}</p>
+          <p className="text-sm text-slate-400">Từ {formatDateVN(data.from)} đến {formatDateVN(data.to)}</p>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatTile label="Tổng doanh thu" value={formatCurrencyVND(data.summary.revenueVnd)}
               hint={`Vé ${formatCurrencyVND(data.summary.ticketRevenueVnd)} · Combo ${formatCurrencyVND(data.summary.comboRevenueVnd)}`} />
