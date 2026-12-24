@@ -21,8 +21,8 @@ cancellationRoutes.post('/send-cancellation', requireInternalApiKey, async (req,
   try {
     const { messageId } = await mailer.sendMail({ ...message, from: env.SMTP_FROM, to: recipientEmail });
     return res.json({ success: true, data: { messageId } });
-  } catch {
-    req.log.warn({ bookingId }, 'SMTP delivery failed for ticket cancellation email');
+  } catch (err) {
+    req.log.warn({ bookingId, error: err?.message, code: err?.code }, 'Mail delivery failed for ticket cancellation email');
     return res.status(502).json({
       success: false,
       error: { code: 'CANCELLATION_SEND_FAILED', message: 'Không gửi được email xác nhận hủy vé' },

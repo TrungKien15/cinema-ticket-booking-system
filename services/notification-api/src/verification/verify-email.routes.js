@@ -28,8 +28,8 @@ verificationRoutes.post('/verify-email', requireInternalApiKey, async (req, res)
   try {
     const { messageId } = await mailer.sendMail({ ...message, from: env.SMTP_FROM, to: email });
     return res.json({ success: true, data: { messageId } });
-  } catch {
-    req.log.warn('SMTP delivery failed for account verification email');
+  } catch (err) {
+    req.log.warn({ error: err?.message, code: err?.code }, 'Mail delivery failed for account verification email');
     return res.status(502).json({
       success: false,
       error: { code: 'VERIFICATION_EMAIL_SEND_FAILED', message: 'Không gửi được email xác thực' },
