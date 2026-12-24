@@ -39,7 +39,7 @@ function CatalogTable({ resource, config }) {
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
-  const canEdit = user.role === 'admin' || resource === 'rooms';
+  const canEdit = user.role === 'admin';
   const key = ['admin-catalog', accessToken, resource];
   const result = useQuery({
     queryKey: [...key, params], retry: false, gcTime: 0,
@@ -98,12 +98,14 @@ function CatalogTable({ resource, config }) {
     setNotice('Đã lưu thay đổi.');
   }
 
-  const columns = canEdit ? [...config.columns, {
+  const columns = canEdit || resource === 'rooms' ? [...config.columns, {
     key: 'actions', label: 'Thao tác',
     render: (row) => (
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" aria-label={`Sửa ${row.title ?? row.name}`}
-          onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
+        {canEdit && (
+          <Button variant="outline" size="sm" aria-label={`Sửa ${row.title ?? row.name}`}
+            onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
+        )}
         {resource === 'rooms' && (
           <Link to={`/admin/rooms/${row.id}/seats`} aria-label={`Sơ đồ ghế ${row.name}`}
             className="inline-flex h-8 items-center rounded-md border border-white/12 px-3 text-sm font-medium hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-rose-500">

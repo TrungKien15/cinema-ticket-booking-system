@@ -15,6 +15,7 @@ const movie = {
   description: 'Chuyện của Mai', director: 'Trấn Thành', cast: 'Phương Anh Đào, Tuấn Trần',
   posterUrl: '/posters/mai.svg', trailerUrl: null, genres: ['Tâm lý'],
 };
+const room = { id, name: 'Phòng 01', cinemaId: id, cinemaName: 'Cinema HCM', format: '2D', totalRows: 5, totalCols: 8, isActive: true };
 const combo = { id, name: 'Combo Solo', description: null, priceVnd: 79000, imageUrl: null, isActive: true };
 const cinema = { id, name: 'Cinema HCM' };
 const showModal = HTMLDialogElement.prototype.showModal;
@@ -25,7 +26,7 @@ beforeEach(() => {
   fetchMock.mockReset().mockImplementation(async (url, options) => {
     if (url.endsWith('/genres')) return new Response(JSON.stringify({ success: true, data: genres }), { status: 200 });
     const payload = options.method ? { success: true, data: { id } } : {
-      success: true, data: [url.includes('/admin/combos') ? combo : movie], meta: { page: 1, pageSize: 10, total: 11, totalPages: 2 },
+      success: true, data: [url.includes('/admin/combos') ? combo : url.includes('/admin/rooms') ? room : movie], meta: { page: 1, pageSize: 10, total: 11, totalPages: 2 },
     };
     return new Response(JSON.stringify(payload), { status: 200 });
   });
@@ -165,6 +166,13 @@ describe('Admin catalog screens', () => {
       method: 'POST', path: expect.stringMatching('/admin/combos$'),
       body: { name: 'Combo Gia Đình', priceVnd: 199000, isActive: true },
     });
+  });
+
+  it('lets a manager view rooms and seat maps but not change rooms', async () => {
+    openPage('/admin/catalog/rooms', 'manager');
+    expect(await screen.findByRole('link', { name: 'Sơ đồ ghế Phòng 01' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thêm phòng chiếu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sửa Phòng 01' })).not.toBeInTheDocument();
   });
 
   it('keeps combos out of reach of a manager', () => {
