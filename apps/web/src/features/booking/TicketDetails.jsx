@@ -1,16 +1,10 @@
-import { Printer } from 'lucide-react';
+import { Printer, XCircle } from 'lucide-react';
+import { previewCancellation } from '@/api/bookingCancelApi';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { cn, formatCurrencyVND, formatDateTimeVN } from '@/lib/utils';
-
-const bookingStatuses = {
-  pending: { label: 'Đang chờ xác nhận', variant: 'accent' },
-  confirmed: { label: 'Đã xác nhận', variant: 'success' },
-  checked_in: { label: 'Đã soát vé', variant: 'secondary' },
-  cancelled: { label: 'Đã hủy', variant: 'destructive' },
-  expired: { label: 'Đã hết hạn', variant: 'secondary' },
-};
+import { BOOKING_STATUSES } from './bookingStatus';
 
 function TicketField({ label, children }) {
   return (
@@ -21,8 +15,9 @@ function TicketField({ label, children }) {
   );
 }
 
-export function TicketDetails({ ticket }) {
-  const status = bookingStatuses[ticket.status];
+export function TicketDetails({ ticket, onCancelRequest }) {
+  const status = BOOKING_STATUSES[ticket.status];
+  const cancellation = onCancelRequest ? previewCancellation(ticket) : null;
   const canPrint = Boolean(ticket.paidAt && ticket.seats.length && !ticket.showtimeCancelled &&
     (ticket.status === 'confirmed' || ticket.status === 'checked_in'));
 
@@ -64,15 +59,25 @@ export function TicketDetails({ ticket }) {
           </TicketField>
         </dl>
 
-        {(ticket.showtimeCancelled || canPrint) && (
-          <div className="border-t border-white/[0.08] px-5 py-4 sm:px-7 print:hidden">
-            {ticket.showtimeCancelled ? (
-              <p className="text-sm font-medium text-rose-300">Suất chiếu đã hủy.</p>
-            ) : (
+        {(ticket.showtimeCancelled || canPrint || cancellation) && (
+          <div className="flex flex-wrap items-center gap-3 border-t border-white/[0.08] px-5 py-4 sm:px-7 print:hidden">
+            {ticket.showtimeCancelled && (
+              <p className="w-full text-sm font-medium text-rose-300">Suất chiếu đã hủy.</p>
+            )}
+            {canPrint && (
               <Button variant="outline" className="h-11 w-full sm:w-auto" onClick={() => window.print()}>
                 <Printer className="size-4" aria-hidden="true" />
                 In vé
               </Button>
+            )}
+            {cancellation?.eligible && (
+              <Button variant="outline" className="h-11 w-full text-rose-300 sm:w-auto" onClick={onCancelRequest}>
+                <XCircle className="size-4" aria-hidden="true" />
+                Hủy vé
+              </Button>
+            )}
+            {cancellation && !cancellation.eligible && (
+              <p className="text-sm text-slate-400">Đã quá hạn hủy vé (tối thiểu 2 giờ trước giờ chiếu).</p>
             )}
           </div>
         )}
