@@ -34,6 +34,18 @@ Docker Compose dùng `http://localhost:3000`. Email mở trang
 `/verify-email?token=…` trên frontend. Khi khách xác nhận, frontend gọi
 `POST /api/v1/auth/verify-email` của Core với payload `{ token }`.
 
+## Gửi email đặt lại mật khẩu
+
+Khi người dùng yêu cầu quên mật khẩu (`POST /api/v1/auth/forgot-password`), Core API
+gọi `POST /api/v1/notifications/reset-password` với header `X-Internal-Api-Key` và
+payload `sendPasswordResetEmailSchema` (`{ email, fullName, resetUrl }`).
+
+Notification API kiểm tra chặt `resetUrl` khớp đúng `{CLIENT_URL}/reset-password?token=<64-hex>`
+(chống phishing / open redirect), escape tên người dùng bằng `escapeHtml`, và gửi email
+tiếng Việt qua SMTP hoặc Mailtrap HTTPS API. Phản hồi `200` kèm `data.messageId`; `401`
+khi sai khóa nội bộ; `400` (`INVALID_PASSWORD_RESET_EMAIL`) khi payload/link không hợp lệ;
+`502` (`PASSWORD_RESET_EMAIL_SEND_FAILED`) khi gửi thư thất bại.
+
 ## Gửi email hủy vé & xác nhận hoàn tiền
 
 Khi khách hàng hủy vé thành công và Core API hoàn tất hoàn tiền qua Payment API, Core
