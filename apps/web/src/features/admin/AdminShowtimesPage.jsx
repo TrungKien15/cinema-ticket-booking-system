@@ -72,10 +72,10 @@ export function AdminShowtimesPage() {
 
   const columns = [
     { key: 'movieTitle', label: 'Phim', render: (row) => <span className="font-medium">{row.movieTitle}</span> },
-    { key: 'room', label: 'Rạp / Phòng', render: (row) => <><p>{row.cinemaName}</p><p className="text-slate-500">{row.roomName} · {row.format}</p></> },
-    { key: 'time', label: 'Lịch chiếu (giờ VN)', render: (row) => <><p>{formatDateTimeVN(row.startsAt)}</p><p className="text-slate-500">Đến {formatDateTimeVN(row.endsAt)}</p></> },
+    { key: 'room', label: 'Rạp / Phòng', render: (row) => <><p>{row.cinemaName}</p><p className="text-slate-400">{row.roomName} · {row.format}</p></> },
+    { key: 'time', label: 'Lịch chiếu (giờ VN)', render: (row) => <><p>{formatDateTimeVN(row.startsAt)}</p><p className="text-slate-400">Đến {formatDateTimeVN(row.endsAt)}</p></> },
     { key: 'basePriceVnd', label: 'Giá cơ bản', render: (row) => formatCurrencyVND(row.basePriceVnd) },
-    { key: 'status', label: 'Trạng thái', render: (row) => <span className="whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium">{statuses[row.status]}</span> },
+    { key: 'status', label: 'Trạng thái', render: (row) => <span className="whitespace-nowrap rounded-full bg-white/[0.06] px-2.5 py-1 text-xs font-medium">{statuses[row.status]}</span> },
     { key: 'actions', label: 'Thao tác', render: (row) => (
       <div className="flex flex-wrap items-center gap-2">
         {['on_sale', 'started'].includes(row.status) && (
@@ -84,8 +84,8 @@ export function AdminShowtimesPage() {
             {row.status === 'on_sale' ? 'Bắt đầu chiếu' : 'Hoàn tất'}
           </Button>
         )}
-        {row.status === 'on_sale' && <Link className="text-sm font-medium text-indigo-700 underline" to={`/booking/${row.id}`}>Xem đặt vé</Link>}
-        {['completed', 'cancelled'].includes(row.status) && <span className="text-sm text-slate-500">Đã kết thúc</span>}
+        {row.status === 'on_sale' && <Link className="text-sm font-medium text-rose-400 underline" to={`/booking/${row.id}`}>Xem đặt vé</Link>}
+        {['completed', 'cancelled'].includes(row.status) && <span className="text-sm text-slate-400">Đã kết thúc</span>}
       </div>
     ) },
   ];
@@ -93,11 +93,11 @@ export function AdminShowtimesPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-bold sm:text-3xl">Lên lịch suất chiếu</h1><p className="mt-1 text-sm text-slate-600">Tạo lịch, mở bán và theo dõi vòng đời suất chiếu.</p></div>
+        <div><h1 className="text-2xl font-bold sm:text-3xl">Lên lịch suất chiếu</h1><p className="mt-1 text-sm text-slate-400">Tạo lịch, mở bán và theo dõi vòng đời suất chiếu.</p></div>
         <Button disabled={activeCinemas.length === 0} onClick={() => { setNotice(''); setCreating(true); }}>Tạo suất chiếu</Button>
       </div>
-      {notice && <p role="status" className="text-sm text-emerald-800">{notice}</p>}
-      {activeCinemas.length === 0 && <p className="text-sm text-slate-600">Cần rạp đang hoạt động để tạo suất chiếu.</p>}
+      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
+      {activeCinemas.length === 0 && <p className="text-sm text-slate-400">Cần rạp đang hoạt động để tạo suất chiếu.</p>}
       <div className="flex flex-wrap items-end gap-3">
         {user.role === 'admin' && <div className="w-full sm:w-60">
           <label htmlFor="showtimes-cinema" className="mb-1 block text-sm font-medium">Rạp</label>
@@ -131,10 +131,10 @@ export function AdminShowtimesPage() {
       {transition && <SchedulingDialog title={transition.status === 'started' ? 'Bắt đầu chiếu' : 'Hoàn tất suất chiếu'} onClose={() => setTransition(null)} busy={pending}>
         <form onSubmit={confirmTransition} className="space-y-4">
           <p>{transition.row.movieTitle} · {transition.row.roomName}</p>
-          <p className="text-sm text-slate-600">{formatDateTimeVN(transition.row.startsAt)} (giờ Việt Nam)</p>
+          <p className="text-sm text-slate-400">{formatDateTimeVN(transition.row.startsAt)} (giờ Việt Nam)</p>
           <p className="text-sm">{transition.status === 'started' ? 'Suất chiếu sẽ ngừng mở bán và chuyển sang đang chiếu.' : 'Suất chiếu sẽ được đánh dấu đã hoàn tất.'}</p>
-          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+          {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+          <div className="flex justify-end gap-2 border-t border-white/[0.08] pt-4">
             <Button variant="outline" onClick={() => setTransition(null)} disabled={pending}>Quay lại</Button>
             <Button type="submit" disabled={pending}>{pending ? 'Đang cập nhật…' : 'Xác nhận'}</Button>
           </div>

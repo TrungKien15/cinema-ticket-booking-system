@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test';
+import { randomSlot, vietnamLocal } from './support/api.js';
+import { ACCOUNTS, runId } from './support/env.js';
+import { bookAndPay, signIn } from './support/ui.js';
+
+const MOVIE = 'Mai';
+const ROOM = 'Phòng Chiếu 01';
+
+/** "2026-12-30T14:35" → "14:35 30 thg 12, 2026", the way the admin table prints a start time. */
+function tableTime(local) {
+  const [date, time] = local.split('T');
+  const [year, month, day] = date.split('-');
+  return `${time} ${Number(day)} thg ${Number(month)}, ${year}`;
+}
+
+// §2.2 flow 5 — the manager schedules a showtime in a room and opens sale, a customer books,
+// staff checks the ticket in, then the manager moves the showtime to started and completed.
+// The steps share one showtime, so they run in order and stop at the first real failure.
+test.describe.serial('showtime operations', () => {
+  let manager;
+  let customer;
+  let staff;
+  let showtimeId;
+  let startsLocal;
+  let bookingCode;
+  const row = () => manager.getByRole('row').filter({ hasText: tableTime(startsLocal) }).filter({ hasText: ROOM });
+
+  test.beforeAll(async ({ browser }) => {
+    manager = await (await browser.newContext()).newPage();
+    customer = await (await browser.newContext()).newPage();
+    staff = await (await browser.newContext()).newPage();
+  });
+
+  test.afterAll(async () => {
+    for (const page of [manager, customer, staff]) await page?.context().close();
+  });
+
+  test('manager schedules a showtime in a room and opens sale', async () => {
+    await signIn(manager, ACCOUNTS.manager);
+    await manager.goto('/admin/showtimes');
+
+    // Earlier runs leave showtimes behind, so retry on another random slot if the room is taken.
+    for (let attempt = 0; attempt < 5 && !showtimeId; attempt += 1) {
+      await manager.getByRole('button', { name: 'Tạo suất chiếu' }).click();
+      const dialog = manager.getByRole('dialog', { name: 'Tạo suất chiếu' });
+      const movieSelect = dialog.getByLabel('Phim', { exact: true });
+      await movieSelect.selectOption(await movieSelect.locator('option', { hasText: `${MOVIE} · ` }).getAttribute('value'));
+      const roomSelect = dialog.getByLabel('Phòng chiếu');
+      await roomSelect.selectOption(await roomSelect.locator('option', { hasText: `${ROOM} ·` }).getAttribute('value'));
+      startsLocal = vietnamLocal(randomSlot({ minDays: 10, maxDays: 40 }));
+      await dialog.getByLabel('Giờ bắt đầu (Việt Nam)').fill(startsLocal);
+      await dialog.getByLabel('Giá vé cơ bản (VNĐ)').fill('90000');
+
+      const created = manager.waitForResponse((response) =>
+        response.url().endsWith('/admin/showtimes') && response.request().method() === 'POST');
+      await dialog.getByRole('button', { name: 'Tạo và mở bán' }).click();
+      const response = await created;
+      if (response.ok()) {
+        showtimeId = (await response.json()).data.id;
+      } else {
+        expect(response.status(), await response.text()).toBe(409);
+        await dialog.getByRole('button', { name: 'Hủy' }).click();
+      }
+    }
+    expect(showtimeId, 'a free slot for the new showtime').toBeTruthy();
+    await expect(manager.getByText(`Đã tạo và mở bán suất chiếu ${MOVIE}.`)).toBeVisible();
+    await expect(row()).toContainText('Đang mở bán');
+  });
+
+  test('a customer books a seat', async () => {
+    await customer.goto(`/booking/${showtimeId}`);
+    ({ bookingCode } = await bookAndPay(customer, {
+      contact: { name: 'Khách Suất Chiếu', email: `ops.${runId()}@example.test`, phone: '0987654321' },
+    }));
+  });
+
+  test('staff checks the ticket in by booking code', async () => {
+    await signIn(staff, ACCOUNTS.staff);
+    await staff.goto('/staff/check-in');
+    await staff.getByRole('button', { name: 'Nhập mã' }).click();
+    await staff.getByLabel('Mã đặt chỗ').fill(bookingCode);
+    await staff.getByRole('button', { name: 'Soát vé' }).click();
+    const result = staff.getByRole('region', { name: 'Kết quả soát vé' });
+    await expect(result.getByText('Hợp lệ — mời khách vào')).toBeVisible();
+    await expect(result.getByText(bookingCode).first()).toBeVisible();
+
+    // A second scan of the same ticket is refused.
+    await staff.getByLabel('Mã đặt chỗ').fill(bookingCode);
+    await staff.getByRole('button', { name: 'Soát vé' }).click();
+    await expect(result.getByText('Vé này đã được soát trước đó.')).toBeVisible();
+  });
+
+  test('manager starts the showtime', async () => {
+    await row().getByRole('button', { name: `Bắt đầu chiếu ${MOVIE}` }).click();
+    await manager.getByRole('dialog', { name: 'Bắt đầu chiếu' }).getByRole('button', { name: 'Xác nhận' }).click();
+    await expect(manager.getByText(/^Đã cập nhật suất chiếu\./)).toBeVisible();
+    await manager.getByLabel('Trạng thái').selectOption('all');
+    await expect(row()).toContainText('Đang chiếu');
+  });
+
+  test('manager completes the showtime and sale stays closed', async () => {
+    await row().getByRole('button', { name: `Hoàn tất ${MOVIE}` }).click();
+    await manager.getByRole('dialog', { name: 'Hoàn tất suất chiếu' }).getByRole('button', { name: 'Xác nhận' }).click();
+    await expect(row()).toContainText('Đã hoàn tất');
+    await expect(row()).toContainText('Đã kết thúc');
+
+    await customer.goto(`/booking/${showtimeId}`);
+    await expect(customer.getByRole('button', { name: /, trống$/ })).toHaveCount(0);
+  });
+});

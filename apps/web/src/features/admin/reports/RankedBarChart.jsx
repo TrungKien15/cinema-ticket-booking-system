@@ -3,11 +3,11 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, ResponsiveContainer, Too
 import { Card } from '@/components/ui/card';
 
 // One series per chart, so one hue (categorical slot 1) and no legend.
-const SERIES_COLOR = '#257de0';
-const OTHER_COLOR = '#9ca3af';
-const GRID_COLOR = '#e5e7eb';
-const TEXT_PRIMARY = '#0f172a';
-const TEXT_SECONDARY = '#64748b';
+const SERIES_COLOR = '#f43f5e';
+const OTHER_COLOR = '#64748b';
+const GRID_COLOR = 'rgba(255,255,255,0.08)';
+const TEXT_PRIMARY = '#EEF0F5';
+const TEXT_SECONDARY = '#94a3b8';
 const ROW_HEIGHT = 36;
 const AXIS_BAND = 32;
 
@@ -31,11 +31,11 @@ function CategoryTick({ x, y, payload }) {
 function ChartTooltip({ active, payload, details }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm shadow-md">
+    <div className="rounded-lg border border-white/[0.08] bg-[#11141C] px-3 py-2 text-sm shadow-md">
       {details(payload[0].payload).map(([term, value]) => (
         <p key={term} className="flex justify-between gap-4">
-          <span className="text-slate-600">{term}</span>
-          <span className="font-semibold text-slate-900 tabular-nums">{value}</span>
+          <span className="text-slate-400">{term}</span>
+          <span className="font-semibold text-[#EEF0F5] tabular-nums">{value}</span>
         </p>
       ))}
     </div>
@@ -47,7 +47,7 @@ function DataTableView({ rows, columns, labelKey, headingId }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-labelledby={headingId}>
         <thead>
-          <tr className="border-b border-slate-200 text-left text-slate-600">
+          <tr className="border-b border-white/[0.08] text-left text-slate-400">
             {columns.map((column) => (
               <th key={column.label} scope="col" className={`py-2 pr-4 font-medium ${column.numeric ? 'text-right' : ''}`}>{column.label}</th>
             ))}
@@ -55,7 +55,7 @@ function DataTableView({ rows, columns, labelKey, headingId }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row[labelKey]} className="border-b border-slate-100 last:border-0">
+            <tr key={row[labelKey]} className="border-b border-white/[0.06] last:border-0">
               {columns.map((column) => (
                 <td key={column.label} className={`py-2 pr-4 ${column.numeric ? 'text-right tabular-nums' : ''}`}>{column.render(row)}</td>
               ))}
@@ -81,7 +81,7 @@ export function RankedBarChart({ title, description, rows, labelKey, valueKey, f
 
   let body;
   if (rows.length === 0) {
-    body = <p className="py-8 text-center text-sm text-slate-500">{emptyText}</p>;
+    body = <p className="py-8 text-center text-sm text-slate-400">{emptyText}</p>;
   } else if (showTable) {
     body = table;
   } else {
@@ -96,7 +96,7 @@ export function RankedBarChart({ title, description, rows, labelKey, valueKey, f
                 axisLine={false} tick={{ fill: TEXT_SECONDARY, fontSize: 12 }} />
               <YAxis type="category" dataKey={labelKey} width={LABEL_WIDTH} tickLine={false} axisLine={false}
                 tick={<CategoryTick />} interval={0} />
-              <Tooltip cursor={{ fill: '#f1f5f9' }} content={<ChartTooltip details={details} />} />
+              <Tooltip cursor={{ fill: 'rgba(255,255,255,0.04)' }} content={<ChartTooltip details={details} />} />
               <Bar dataKey={valueKey} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false}>
                 {rows.map((row) => <Cell key={row[labelKey]} fill={row.isOther ? OTHER_COLOR : SERIES_COLOR} />)}
                 <LabelList dataKey={valueKey} content={({ x, y, width, height, value, index }) => (index === 0 ? (
@@ -117,11 +117,11 @@ export function RankedBarChart({ title, description, rows, labelKey, valueKey, f
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id={headingId} className="text-lg font-semibold">{title}</h2>
-          {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
+          {description && <p className="mt-1 text-sm text-slate-400">{description}</p>}
         </div>
         {rows.length > 0 && (
           <button type="button" aria-pressed={showTable} onClick={() => setShowTable((shown) => !shown)}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+            className="rounded-lg border border-white/12 px-3 py-1.5 text-sm font-medium hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-rose-500">
             {showTable ? 'Xem biểu đồ' : 'Xem dạng bảng'}
           </button>
         )}

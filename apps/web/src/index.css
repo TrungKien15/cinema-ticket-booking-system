@@ -23,11 +23,27 @@
   --radius: 0.5rem;
 }
 
+/* The whole app uses the dark cinema theme, so native controls (select lists, date pickers, scrollbars) follow it too. */
+html {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: #090b11;
+  color: #eef0f5;
+}
+
+@media print {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: #fff;
+    color: #0f172a;
+  }
 }
 
 @layer components {
