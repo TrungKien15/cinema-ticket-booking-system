@@ -24,6 +24,16 @@ const MOVIE_COLUMNS = [
   'created_at',
 ];
 
+function formatDateOnly(value) {
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(value).slice(0, 10);
+}
+
 function mapMovieRow(row, genres = [], formats = []) {
   return {
     id: row.id,
@@ -31,10 +41,7 @@ function mapMovieRow(row, genres = [], formats = []) {
     slug: row.slug,
     description: row.description ?? '',
     durationMinutes: row.duration_minutes,
-    releaseDate:
-      row.release_date instanceof Date
-        ? row.release_date.toISOString().slice(0, 10)
-        : String(row.release_date),
+    releaseDate: formatDateOnly(row.release_date),
     ageRating: row.age_rating,
     posterUrl: row.poster_url ?? null,
     trailerUrl: row.trailer_url ?? null,
@@ -83,6 +90,34 @@ async function attachMovieRelations(movieRows) {
 
 export async function listGenres() {
   return db('genres').orderBy('name', 'asc').select('id', 'name', 'slug');
+}
+
+export async function createGenre({ name }) {
+  const trimmedName = name.trim();
+  const slug = slugify(trimmedName);
+  if (!slug) {
+    throw new AppError(422, 'VALIDATION_ERROR', 'Tên thể loại không hợp lệ.');
+  }
+
+  const existing = await db('genres')
+    .whereRaw('LOWER(name) = LOWER(?)', [trimmedName])
+    .orWhere({ slug })
+    .first('id');
+  if (existing) {
+    throw new AppError(409, 'GENRE_EXISTS', 'Thể loại này đã tồn tại.');
+  }
+
+  try {
+    const [created] = await db('genres')
+      .insert({ name: trimmedName, slug })
+      .returning(['id', 'name', 'slug']);
+    return created;
+  } catch (err) {
+    if (err?.code === '23505') {
+      throw new AppError(409, 'GENRE_EXISTS', 'Thể loại này đã tồn tại.');
+    }
+    throw err;
+  }
 }
 
 export async function listMovies({

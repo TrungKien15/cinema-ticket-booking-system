@@ -68,6 +68,15 @@ export const changePasswordSchema = z.object({
   newPassword: passwordRule,
 });
 
+export const updateProfileSchema = z
+  .object({
+    fullName: registerSchema.shape.fullName.optional(),
+    phoneNumber: z.union([z.null(), registerSchema.shape.phoneNumber]).optional(),
+  })
+  .refine((data) => data.fullName !== undefined || data.phoneNumber !== undefined, {
+    message: 'Vui lòng cung cấp ít nhất một thông tin cần cập nhật.',
+  });
+
 export const authUserSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email(),

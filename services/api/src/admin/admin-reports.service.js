@@ -8,6 +8,29 @@ function getVietnamDateBounds(from, to) {
   return { fromStart, toExclusive };
 }
 
+const vnDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function toVietnamDateKey(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return vnDateFormatter.format(date);
+}
+
+function enumerateVietnamDateKeys(from, to) {
+  const keys = [];
+  const endMs = new Date(`${to}T00:00:00+07:00`).getTime();
+  for (let ms = new Date(`${from}T00:00:00+07:00`).getTime(); ms <= endMs; ms += 86_400_000) {
+    keys.push(vnDateFormatter.format(new Date(ms)));
+  }
+  return keys;
+}
+
 function clampRate(numerator, denominator) {
   if (!denominator || denominator <= 0) return 0;
   return Math.min(1, Math.max(0, Number((numerator / denominator).toFixed(4))));
@@ -43,18 +66,24 @@ export async function generateRevenueReport({ user, from, to, cinemaId = null })
       'c.name as cinema_name',
       'st.movie_id',
       'm.title as movie_title',
-      'b.total_amount_vnd'
+      'b.total_amount_vnd',
+      'b.paid_at',
+      'b.created_at'
     );
 
   const showtimesQuery = db('showtimes as st')
     .join('rooms as r', 'r.id', 'st.room_id')
     .join('cinemas as c', 'c.id', 'st.cinema_id')
+    .join('movies as m', 'm.id', 'st.movie_id')
     .whereNot('st.status', 'cancelled')
     .where('st.starts_at', '>=', fromStart)
     .where('st.starts_at', '<', toExclusive)
     .select(
       'st.id as showtime_id',
+      'st.movie_id',
+      'st.cinema_id',
       'st.room_id',
+      'st.starts_at',
       'r.name as room_name',
       'r.total_rows',
       'r.total_cols',
@@ -100,6 +129,12 @@ export async function generateRevenueReport({ user, from, to, cinemaId = null })
 
   const movieStats = new Map();
   const cinemaStats = new Map();
+  const dateStats = new Map(
+    enumerateVietnamDateKeys(from, to).map((date) => [
+      date,
+      { date, revenueVnd: 0, ticketsSold: 0, seatsSold: 0, seatCapacity: 0 },
+    ])
+  );
   let revenueVnd = 0;
   let ticketsSold = 0;
 
@@ -128,6 +163,13 @@ export async function generateRevenueReport({ user, from, to, cinemaId = null })
     cEntry.revenueVnd += amount;
     cEntry.ticketsSold += seatCount;
     cinemaStats.set(booking.cinema_id, cEntry);
+
+    const bookingDateKey = toVietnamDateKey(booking.paid_at ?? booking.created_at);
+    const dEntry = bookingDateKey ? dateStats.get(bookingDateKey) : null;
+    if (dEntry) {
+      dEntry.revenueVnd += amount;
+      dEntry.ticketsSold += seatCount;
+    }
   }
 
   const activeSeatsPerRoom = new Map();
@@ -141,6 +183,8 @@ export async function generateRevenueReport({ user, from, to, cinemaId = null })
   }
 
   const roomStats = new Map();
+  const movieOccupancy = new Map();
+  const cinemaOccupancy = new Map();
   let totalOccupancySeatsSold = 0;
   let totalSeatCapacity = 0;
 
@@ -162,10 +206,56 @@ export async function generateRevenueReport({ user, from, to, cinemaId = null })
     rEntry.seatsSold += sold;
     rEntry.seatCapacity += roomSeatCount;
     roomStats.set(st.room_id, rEntry);
+
+    if (st.movie_id) {
+      const mOcc = movieOccupancy.get(st.movie_id) ?? { seatsSold: 0, seatCapacity: 0 };
+      mOcc.seatsSold += sold;
+      mOcc.seatCapacity += roomSeatCount;
+      movieOccupancy.set(st.movie_id, mOcc);
+    }
+
+    if (st.cinema_id) {
+      const cOcc = cinemaOccupancy.get(st.cinema_id) ?? { seatsSold: 0, seatCapacity: 0 };
+      cOcc.seatsSold += sold;
+      cOcc.seatCapacity += roomSeatCount;
+      cinemaOccupancy.set(st.cinema_id, cOcc);
+    }
+
+    const stDateKey = toVietnamDateKey(st.starts_at);
+    const dEntry = stDateKey ? dateStats.get(stDateKey) : null;
+    if (dEntry) {
+      dEntry.seatsSold += sold;
+      dEntry.seatCapacity += roomSeatCount;
+    }
   }
 
-  const byMovie = [...movieStats.values()].sort((a, b) => b.revenueVnd - a.revenueVnd);
-  const byCinema = [...cinemaStats.values()].sort((a, b) => b.revenueVnd - a.revenueVnd);
+  const byMovie = [...movieStats.values()]
+    .map((m) => {
+      const occ = movieOccupancy.get(m.movieId);
+      return {
+        ...m,
+        occupancyRate: clampRate(occ?.seatsSold ?? 0, occ?.seatCapacity ?? 0),
+      };
+    })
+    .sort((a, b) => b.revenueVnd - a.revenueVnd);
+
+  const byCinema = [...cinemaStats.values()]
+    .map((c) => {
+      const occ = cinemaOccupancy.get(c.cinemaId);
+      return {
+        ...c,
+        occupancyRate: clampRate(occ?.seatsSold ?? 0, occ?.seatCapacity ?? 0),
+      };
+    })
+    .sort((a, b) => b.revenueVnd - a.revenueVnd);
+
+  const byDate = [...dateStats.values()].map(({ date, revenueVnd: rev, ticketsSold: soldCount, seatsSold, seatCapacity }) => ({
+    date,
+    revenueVnd: rev,
+    ticketsSold: soldCount,
+    occupancyRate: clampRate(seatsSold, seatCapacity),
+  }));
+
   const occupancyByRoom = [...roomStats.values()]
     .map((r) => ({
       ...r,
@@ -187,6 +277,7 @@ export async function generateRevenueReport({ user, from, to, cinemaId = null })
     },
     byMovie,
     byCinema,
+    byDate,
     occupancyByRoom,
   });
 }

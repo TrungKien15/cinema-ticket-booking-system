@@ -32,6 +32,14 @@ export const adminComboUpdateSchema = adminComboFormSchema
 export const adminMovieGenresSchema = z.object({
   genreIds: z.array(z.uuid()).max(20),
 });
+export const adminGenreCreateSchema = z.object({
+  name: z.string().trim().min(1, 'Vui lòng nhập tên thể loại.').max(100, 'Tên thể loại tối đa 100 ký tự.'),
+});
+export const adminGenreSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1),
+  slug: z.string().min(1),
+});
 
 export const adminMovieRowSchema = adminMovieFormSchema.extend({ id: z.uuid() });
 export const adminRoomRowSchema = adminRoomCreateSchema.extend({ id: z.uuid(), cinemaName: z.string() });
