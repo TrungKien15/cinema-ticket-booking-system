@@ -93,8 +93,10 @@ function Profile({ accessToken }) {
 
   async function save(values) {
     await updateProfile(values, accessToken);
-    // The checkout form fills itself in from its own cached copy of the profile.
-    await Promise.all([profile.refetch(), client.invalidateQueries({ queryKey: ['auth-me'] })]);
+    // The checkout form fills itself in once, from its own cached copy of the profile. Marking that copy
+    // stale is not enough: the form would take the old values before the new ones arrive.
+    client.removeQueries({ queryKey: ['auth-me'] });
+    await profile.refetch();
     setEditing(false);
     setSaved(true);
   }
