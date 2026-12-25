@@ -1,12 +1,21 @@
 import { Router } from 'express';
-import { adminContextSchema, managedCinemaSchema, revenueReportQuerySchema } from '@cinema/shared';
+import {
+  adminBookingsQuerySchema,
+  adminContextSchema,
+  adminUserUpdateSchema,
+  adminUsersQuerySchema,
+  managedCinemaSchema,
+  revenueReportQuerySchema,
+} from '@cinema/shared';
 import { z } from 'zod';
 import { getUserProfile } from '../auth/auth.service.js';
 import { authenticate, authorize, scopeToCinema } from '../middlewares/auth.js';
-import { noStore, validateQuery } from '../middlewares/security.js';
+import { noStore, validateBody, validateQuery } from '../middlewares/security.js';
 import { AppError, sendSuccess } from '../utils/errors.js';
 import { getManagedCinema, listManagedCinemas } from './admin.service.js';
+import { listAdminBookings } from './admin-bookings.service.js';
 import { generateRevenueReport } from './admin-reports.service.js';
+import { listAdminUsers, updateAdminUser } from './admin-users.service.js';
 import { createAdminCatalogRouter } from './admin-catalog.routes.js';
 import { createAdminShowtimesRouter } from './admin-showtimes.routes.js';
 
@@ -50,6 +59,50 @@ export function createAdminRouter() {
         return next(error);
       }
     });
+
+  router.get('/bookings', validateQuery(adminBookingsQuerySchema), async (req, res, next) => {
+    try {
+      const { items, meta } = await listAdminBookings({
+        user: req.user,
+        ...req.validatedQuery,
+      });
+      return sendSuccess(res, 200, items, meta);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.get(
+    '/users',
+    authorize('admin'),
+    validateQuery(adminUsersQuerySchema),
+    async (req, res, next) => {
+      try {
+        const { items, meta } = await listAdminUsers(req.validatedQuery);
+        return sendSuccess(res, 200, items, meta);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  );
+
+  router.patch(
+    '/users/:id',
+    authorize('admin'),
+    validateBody(adminUserUpdateSchema),
+    async (req, res, next) => {
+      try {
+        const updated = await updateAdminUser({
+          targetUserId: req.params.id,
+          actorUserId: req.user.id,
+          ...req.body,
+        });
+        return sendSuccess(res, 200, updated);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  );
 
   router.get('/reports/revenue', validateQuery(revenueReportQuerySchema), async (req, res, next) => {
     try {

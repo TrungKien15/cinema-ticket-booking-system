@@ -3,12 +3,19 @@ import {
   apiResponseSchema,
   authSessionSchema,
   authUserSchema,
+  adminBookingsQuerySchema,
+  adminBookingItemSchema,
   adminContextSchema,
+  adminUserSchema,
+  adminUsersQuerySchema,
+  adminUserUpdateSchema,
   managedCinemaSchema,
   adminCatalogQuerySchema,
   adminComboFormSchema,
   adminComboRowSchema,
   adminComboUpdateSchema,
+  adminGenreCreateSchema,
+  adminGenreSchema,
   adminMovieFormSchema,
   adminMovieGenresSchema,
   adminMovieRowSchema,
@@ -27,6 +34,9 @@ import {
   cancelBookingResponseSchema,
   cancelBookingSchema,
   changePasswordSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
   checkoutBookingSchema,
   cinemaCreateSchema,
   cinemaQuerySchema,
@@ -53,6 +63,8 @@ import {
   scheduledShowtimeSchema,
   staffCheckInResultSchema,
   staffCheckInSchema,
+  staffShowtimeAttendeesSchema,
+  staffShowtimesQuerySchema,
   verifyEmailSchema,
 } from '@cinema/shared';
 import { z } from 'zod';
@@ -177,6 +189,47 @@ registry.registerPath({
     200: ok('Thông tin hồ sơ', z.object({ user: authUserSchema })),
     401: err('Chưa đăng nhập hoặc token không hợp lệ'),
     404: err('Không tìm thấy người dùng'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/auth/me',
+  tags: ['Auth'],
+  summary: 'Cập nhật họ tên và số điện thoại của người dùng hiện tại',
+  security: [{ BearerAuth: [] }],
+  request: { body: { required: true, content: json(updateProfileSchema) } },
+  responses: {
+    200: ok('Hồ sơ đã được cập nhật', z.object({ user: authUserSchema })),
+    401: err('Chưa đăng nhập'),
+    422: err('Thông tin hồ sơ không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/auth/forgot-password',
+  tags: ['Auth'],
+  summary: 'Yêu cầu gửi email đặt lại mật khẩu',
+  request: { body: { required: true, content: json(forgotPasswordSchema) } },
+  responses: {
+    200: ok('Đã tiếp nhận yêu cầu đặt lại mật khẩu', z.object({ message: z.string() })),
+    422: err('Email không hợp lệ'),
+    429: err('Quá nhiều yêu cầu'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/auth/reset-password',
+  tags: ['Auth'],
+  summary: 'Đặt lại mật khẩu bằng mã token một lần từ email',
+  request: { body: { required: true, content: json(resetPasswordSchema) } },
+  responses: {
+    200: ok('Đặt lại mật khẩu thành công', z.object({ passwordReset: z.boolean() })),
+    400: err('Mã đặt lại mật khẩu không hợp lệ'),
+    410: err('Mã đặt lại mật khẩu đã hết hạn hoặc đã sử dụng'),
+    422: err('Mật khẩu mới không hợp lệ'),
   },
 });
 
@@ -679,6 +732,111 @@ registry.registerPath({
     403: err('Thiếu quyền quản trị'),
     404: err('Cụm rạp không tồn tại hoặc ngoài phạm vi quản lý'),
     422: err('Khoảng thời gian hoặc tham số lọc không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/admin/genres',
+  tags: ['Administration'],
+  summary: 'Tạo thể loại phim mới (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: { body: { required: true, content: json(adminGenreCreateSchema) } },
+  responses: {
+    201: ok('Đã tạo thể loại mới', adminGenreSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Chỉ Admin được phép tạo thể loại'),
+    409: err('Thể loại đã tồn tại'),
+    422: err('Tên thể loại không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/bookings',
+  tags: ['Administration'],
+  summary: 'Danh sách đơn đặt vé theo rạp/suất chiếu/khoảng ngày đặt (Admin/Manager)',
+  security: [{ BearerAuth: [] }],
+  request: { query: adminBookingsQuerySchema },
+  responses: {
+    200: {
+      description: 'Danh sách đơn đặt vé kèm thông tin khách hàng',
+      content: json(z.object({ success: z.literal(true), data: z.array(adminBookingItemSchema), meta: adminCatalogMetaSchema })),
+    },
+    401: err('Chưa đăng nhập'),
+    403: err('Thiếu quyền quản trị'),
+    404: err('Rạp ngoài phạm vi quản lý'),
+    422: err('Tham số lọc không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/admin/users',
+  tags: ['Administration'],
+  summary: 'Danh sách tài khoản người dùng hệ thống (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: { query: adminUsersQuerySchema },
+  responses: {
+    200: {
+      description: 'Danh sách người dùng có phân trang',
+      content: json(z.object({ success: z.literal(true), data: z.array(adminUserSchema), meta: adminCatalogMetaSchema })),
+    },
+    401: err('Chưa đăng nhập'),
+    403: err('Chỉ Admin được phép quản lý người dùng'),
+  },
+});
+
+registry.registerPath({
+  method: 'patch',
+  path: '/admin/users/{id}',
+  tags: ['Administration'],
+  summary: 'Cập nhật vai trò, rạp phân công hoặc trạng thái khóa tài khoản (Admin)',
+  security: [{ BearerAuth: [] }],
+  request: {
+    params: z.object({ id: z.uuid() }),
+    body: { required: true, content: json(adminUserUpdateSchema) },
+  },
+  responses: {
+    200: ok('Đã cập nhật tài khoản', adminUserSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Chỉ Admin được phép quản lý người dùng'),
+    404: err('Không tìm thấy người dùng'),
+    409: err('Admin không thể tự khóa hoặc tự đổi vai trò'),
+    422: err('Ràng buộc vai trò và rạp không hợp lệ'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/staff/showtimes',
+  tags: ['Bookings'],
+  summary: 'Danh sách suất chiếu tại rạp cho nhân viên soát vé (bao gồm suất đã bắt đầu)',
+  security: [{ BearerAuth: [] }],
+  request: { query: staffShowtimesQuerySchema },
+  responses: {
+    200: {
+      description: 'Danh sách suất chiếu',
+      content: json(z.object({ success: z.literal(true), data: z.array(scheduledShowtimeSchema), meta: adminCatalogMetaSchema })),
+    },
+    401: err('Chưa đăng nhập'),
+    403: err('Thiếu quyền nhân viên'),
+    404: err('Rạp ngoài phạm vi phân công'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/staff/showtimes/{showtimeId}/attendees',
+  tags: ['Bookings'],
+  summary: 'Danh sách khán giả đã xác nhận / đã soát vé theo suất chiếu (Staff/Manager/Admin)',
+  security: [{ BearerAuth: [] }],
+  request: { params: z.object({ showtimeId: z.uuid() }) },
+  responses: {
+    200: ok('Tổng hợp và danh sách khán giả của suất chiếu', staffShowtimeAttendeesSchema),
+    401: err('Chưa đăng nhập'),
+    403: err('Thiếu quyền nhân viên'),
+    404: err('Không tìm thấy suất chiếu tại rạp này'),
   },
 });
 

@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes
 export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000; // 30 minutes
 export const REFRESH_COOKIE_NAME = 'refresh_token';
 
 const accessSecretKey = new TextEncoder().encode(env.JWT_ACCESS_SECRET);

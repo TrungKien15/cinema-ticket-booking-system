@@ -34,6 +34,7 @@ export const revenueReportSchema = z.object({
       movieTitle: z.string().min(1),
       revenueVnd: money,
       ticketsSold: count,
+      occupancyRate: rate,
     })
   ),
   byCinema: z.array(
@@ -42,6 +43,15 @@ export const revenueReportSchema = z.object({
       cinemaName: z.string().min(1),
       revenueVnd: money,
       ticketsSold: count,
+      occupancyRate: rate,
+    })
+  ),
+  byDate: z.array(
+    z.object({
+      date: dateKey,
+      revenueVnd: money,
+      ticketsSold: count,
+      occupancyRate: rate,
     })
   ),
   occupancyByRoom: z.array(
