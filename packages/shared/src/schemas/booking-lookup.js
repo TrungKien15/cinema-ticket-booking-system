@@ -30,3 +30,23 @@ export const myBookingItemSchema = bookingTicketSchema.extend({
   posterUrl: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
+
+export const adminBookingsQuerySchema = paginationSchema
+  .extend({
+    status: myBookingsQuerySchema.shape.status,
+    cinemaId: z.uuid().optional(),
+    showtimeId: z.uuid().optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    q: z.string().trim().max(150).optional(),
+  })
+  .refine(({ from, to }) => !from || !to || from <= to, {
+    message: 'Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.',
+    path: ['to'],
+  });
+
+export const adminBookingItemSchema = myBookingItemSchema.extend({
+  customerName: z.string(),
+  customerEmail: z.string(),
+  customerPhone: z.string(),
+});

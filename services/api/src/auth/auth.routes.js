@@ -1,8 +1,11 @@
 import { Router } from 'express';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
   verifyEmailSchema,
 } from '@cinema/shared';
 import { authenticate } from '../middlewares/auth.js';
@@ -19,7 +22,10 @@ import {
   loginUser,
   logoutSession,
   registerUser,
+  requestPasswordReset,
+  resetUserPassword,
   rotateRefreshToken,
+  updateUserProfile,
   verifyUserEmail,
 } from './auth.service.js';
 import { REFRESH_COOKIE_NAME, getRefreshCookieOptions } from './tokens.js';
@@ -120,6 +126,47 @@ export function createAuthRouter({ enableRateLimit = true } = {}) {
       return next(err);
     }
   });
+
+  router.patch('/me', authenticate, validateBody(updateProfileSchema), async (req, res, next) => {
+    try {
+      const user = await updateUserProfile(req.user.id, req.body);
+      return sendSuccess(res, 200, { user });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post(
+    '/forgot-password',
+    authStrictLimiter,
+    validateBody(forgotPasswordSchema),
+    async (req, res, next) => {
+      try {
+        const result = await requestPasswordReset(req.body);
+        return sendSuccess(res, 200, result);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/reset-password',
+    authStrictLimiter,
+    validateBody(resetPasswordSchema),
+    async (req, res, next) => {
+      try {
+        const result = await resetUserPassword(req.body);
+        res.clearCookie(REFRESH_COOKIE_NAME, {
+          ...getRefreshCookieOptions(),
+          maxAge: undefined,
+        });
+        return sendSuccess(res, 200, result);
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
 
   router.post(
     '/change-password',

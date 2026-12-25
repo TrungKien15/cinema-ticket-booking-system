@@ -3,6 +3,8 @@ import {
   adminCatalogQuerySchema,
   adminComboFormSchema,
   adminComboUpdateSchema,
+  adminGenreCreateSchema,
+  adminGenreSchema,
   adminMovieFormSchema,
   adminMovieGenresSchema,
   adminPricingFormSchema,
@@ -11,6 +13,7 @@ import {
 } from '@cinema/shared';
 import { validateBody, validateQuery } from '../middlewares/security.js';
 import { authorize } from '../middlewares/auth.js';
+import { createGenre } from '../catalog/movies.service.js';
 import { sendSuccess } from '../utils/errors.js';
 import { assignMovieGenres, listAdminCatalog, saveAdminCatalog } from './admin-catalog.service.js';
 
@@ -49,6 +52,20 @@ export function createAdminCatalogRouter() {
       try {
         const result = await assignMovieGenres(req.params.id, req.body.genreIds);
         return sendSuccess(res, 200, result);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  );
+
+  router.post(
+    '/genres',
+    authorize('admin'),
+    validateBody(adminGenreCreateSchema),
+    async (req, res, next) => {
+      try {
+        const created = await createGenre(req.body);
+        return sendSuccess(res, 201, adminGenreSchema.parse(created));
       } catch (error) {
         return next(error);
       }

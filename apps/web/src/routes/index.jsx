@@ -85,7 +85,13 @@ export const router = createBrowserRouter([
       },
       {
         path: 'lookup',
-        lazy: async () => ({ Component: (await import('@/features/booking/TicketLookupPage')).TicketLookupPage }),
+        lazy: async () => {
+          const [{ TicketLookupPage }, { ticketLookupAction }] = await Promise.all([
+            import('@/features/booking/TicketLookupPage'),
+            import('@/features/booking/ticketLookupAction'),
+          ]);
+          return { Component: TicketLookupPage, action: ticketLookupAction };
+        },
       },
       {
         path: 'account',

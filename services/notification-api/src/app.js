@@ -11,6 +11,7 @@ import { logger } from './config/logger.js';
 import { ticketRoutes } from './tickets/send-ticket.routes.js';
 import { verificationRoutes } from './verification/verify-email.routes.js';
 import { cancellationRoutes } from './cancellations/send-cancellation.routes.js';
+import { passwordResetRoutes } from './password-reset/reset-password.routes.js';
 
 export const app = express();
 app.set('trust proxy', env.TRUST_PROXY);
@@ -63,7 +64,7 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.use('/api/v1/notifications', ticketRoutes, verificationRoutes, cancellationRoutes);
+app.use('/api/v1/notifications', ticketRoutes, verificationRoutes, cancellationRoutes, passwordResetRoutes);
 
 // 404 handler
 app.use((req, res) => {
