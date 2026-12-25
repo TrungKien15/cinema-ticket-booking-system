@@ -40,14 +40,10 @@ export function formatTimeVN(date) {
 }
 
 /**
- * Format datetime in Asia/Ho_Chi_Minh timezone
+ * Format datetime in Asia/Ho_Chi_Minh timezone (e.g. 19:30 20/12/2026)
  */
 export function formatDateTimeVN(date) {
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(date));
+  return `${formatTimeVN(date)} ${formatDateVN(date)}`;
 }
 
 /**

@@ -16,9 +16,25 @@ export async function readAdminCinema(cinemaId, accessToken, signal) {
   return managedCinemaSchema.parse(result?.success === true ? result.data : null);
 }
 
-export async function createCinema(values, accessToken) {
-  const result = await apiRequest('/cinemas', {
-    method: 'POST', headers: { Authorization: `Bearer ${accessToken}` }, body: values,
+const genresSchema = z.array(z.object({ id: z.uuid(), name: z.string() }));
+
+export async function readGenres(signal) {
+  const result = await apiRequest('/genres', { signal });
+  return genresSchema.parse(result?.success === true ? result.data : null);
+}
+
+const cinemaDetailSchema = managedCinemaSchema.extend({ phone: z.string().nullish() });
+
+/** Reads a cinema with its phone number, which the admin endpoints leave out. */
+export async function readCinemaDetail(cinemaId, signal) {
+  const result = await apiRequest(`/cinemas/${encodeURIComponent(cinemaId)}`, { cache: 'no-store', signal });
+  return cinemaDetailSchema.parse(result?.success === true ? result.data : null);
+}
+
+/** Creates a cinema, or updates the one with `id`. */
+export async function saveCinema(values, accessToken, id) {
+  const result = await apiRequest(`/cinemas${id ? `/${encodeURIComponent(id)}` : ''}`, {
+    method: id ? 'PATCH' : 'POST', headers: { Authorization: `Bearer ${accessToken}` }, body: values,
   }).catch((failure) => {
     // The API names the clash after the URL slug derived from the cinema name.
     if (failure.status === 409) failure.message = 'Đã có cụm rạp trùng tên. Vui lòng chọn tên khác.';
