@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { m } from 'motion/react';
 import { Armchair, ArrowLeft, Calendar, Check, Clock, Heart, Share2, Star, Users } from 'lucide-react';
 import { API_BASE_URL } from '@/api/client';

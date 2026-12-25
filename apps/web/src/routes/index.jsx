@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router';
 import { RootLayout } from '@/components/layout/RootLayout';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { HomePage } from '@/features/home/HomePage';

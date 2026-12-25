@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Film, Loader2, Search, UserCheck, X } from 'lucide-react';
 import { useSearchMovies } from '@/api/movieApi';
 import { Badge } from '@/components/ui/badge';

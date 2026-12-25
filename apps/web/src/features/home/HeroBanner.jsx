@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { AnimatePresence, m } from 'motion/react';
 import { ChevronLeft, ChevronRight, Clock, Star, Ticket } from 'lucide-react';
 import { CINEMA_EASE } from '@/components/motion';

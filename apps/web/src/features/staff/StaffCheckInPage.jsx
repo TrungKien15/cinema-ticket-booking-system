@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router';
 import { CheckCircle2, Keyboard, QrCode, ScanLine, XCircle } from 'lucide-react';
 import { bookingLookupSchema } from '@cinema/shared';
 import { useAuth } from '@/features/auth/AuthContext';

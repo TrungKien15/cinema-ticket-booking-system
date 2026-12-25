@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Armchair, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { formatCurrencyVND, formatTimeVN } from '@/lib/utils';

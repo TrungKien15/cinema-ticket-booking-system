@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { adminCatalogMetaSchema, adminCatalogQuerySchema } from '@cinema/shared';
 import { apiRequest } from '@/api/client';

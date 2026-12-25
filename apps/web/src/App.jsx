@@ -1,4 +1,4 @@
-import { RouterProvider } from 'react-router-dom';
+import { RouterProvider } from 'react-router/dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { MotionProvider } from './components/motion';
 import { AuthProvider } from './features/auth/AuthProvider';

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { Film, Mail, MapPin, Phone } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 
