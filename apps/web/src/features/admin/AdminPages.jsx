@@ -4,7 +4,7 @@ import { Link, useOutletContext, useParams } from 'react-router';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { createCinema, readAdminCinema } from './adminApi';
+import { readAdminCinema, readCinemaDetail, saveCinema } from './adminApi';
 import { cinemaFormConfig } from './catalogConfig';
 import { CatalogForm } from './CatalogForm';
 
@@ -30,6 +30,44 @@ export function AdminOverview() {
   );
 }
 
+/** Puts a saved cinema into the portal context in place: refetching it would replace the page with a loading state. */
+function putCinema(client, accessToken, cinema) {
+  client.setQueryData(['admin-context', accessToken], (context) => context && {
+    ...context,
+    cinemas: [...context.cinemas.filter((item) => item.id !== cinema.id), cinema].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
+  });
+}
+
+/** Loads the current details of a cinema, then opens the form to edit them. */
+function EditCinema({ cinemaId, accessToken, cinemas, onSaved }) {
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const detail = useQuery({
+    queryKey: ['cinema-detail', cinemaId], queryFn: ({ signal }) => readCinemaDetail(cinemaId, signal),
+    enabled: editing, retry: false, gcTime: 0, staleTime: 0,
+  });
+
+  async function save(values) {
+    const cinema = await saveCinema(values, accessToken, cinemaId);
+    putCinema(client, accessToken, cinema);
+    client.setQueryData(['admin-cinema', accessToken, cinemaId], cinema);
+    setEditing(false);
+    onSaved(cinema);
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button variant="outline" disabled={editing && detail.isFetching} onClick={() => { if (editing) detail.refetch(); else setEditing(true); }}>
+        {editing && detail.isFetching ? 'Đang tải…' : 'Sửa cụm rạp'}
+      </Button>
+      {editing && detail.isError && !detail.isFetching && <p role="alert" className="text-sm text-rose-300">Chưa thể tải thông tin để sửa. Vui lòng thử lại.</p>}
+      {editing && detail.isSuccess && !detail.isFetching && (
+        <CatalogForm config={cinemaFormConfig} record={detail.data} cinemas={cinemas} onSave={save} onClose={() => setEditing(false)} />
+      )}
+    </div>
+  );
+}
+
 export function AdminCinemas() {
   const { user, cinemas, accessToken } = useOutletContext();
   const client = useQueryClient();
@@ -38,12 +76,8 @@ export function AdminCinemas() {
   const admin = user.role === 'admin';
 
   async function save(values) {
-    const cinema = await createCinema(values, accessToken);
-    // Add the cinema to the portal context in place: refetching it would replace the page with a loading state.
-    client.setQueryData(['admin-context', accessToken], (context) => context && {
-      ...context,
-      cinemas: [...context.cinemas, cinema].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
-    });
+    const cinema = await saveCinema(values, accessToken);
+    putCinema(client, accessToken, cinema);
     setCreating(false);
     setNotice(`Đã thêm cụm rạp ${cinema.name}.`);
   }
@@ -73,8 +107,9 @@ export function AdminCinemas() {
 }
 
 export function AdminCinema() {
-  const { cinemas, accessToken } = useOutletContext();
+  const { user, cinemas, accessToken } = useOutletContext();
   const { cinemaId } = useParams();
+  const [notice, setNotice] = useState('');
   const inScope = cinemas.some((cinema) => cinema.id === cinemaId);
   const result = useQuery({
     queryKey: ['admin-cinema', accessToken, cinemaId],
@@ -88,7 +123,14 @@ export function AdminCinema() {
   return (
     <>
       <Link to="/admin/cinemas" className="text-sm font-medium text-rose-400 hover:underline">← Danh sách rạp</Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{cinema.name}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-2xl font-bold sm:text-3xl">{cinema.name}</h1>
+        {user.role === 'admin' && (
+          <EditCinema cinemaId={cinemaId} accessToken={accessToken} cinemas={cinemas}
+            onSaved={() => setNotice('Đã lưu thay đổi.')} />
+        )}
+      </div>
+      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
       <Card className="space-y-4 p-5 sm:p-6">
         <Badge variant={cinema.isActive ? 'success' : 'secondary'}>{cinema.isActive ? 'Đang hoạt động' : 'Ngừng hoạt động'}</Badge>
         <dl className="space-y-4">

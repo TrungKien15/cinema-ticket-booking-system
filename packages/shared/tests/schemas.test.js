@@ -222,6 +222,7 @@ describe('Shared Schemas', () => {
         },
         byMovie: [],
         byCinema: [],
+        byDate: [],
         occupancyByRoom: [],
       }).summary.revenueVnd
     ).toBe(0);

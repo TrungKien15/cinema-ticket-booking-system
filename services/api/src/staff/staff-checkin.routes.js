@@ -1,10 +1,12 @@
 import { Router } from 'express';
-import { ROLES, staffCheckInSchema } from '@cinema/shared';
+import { ROLES, staffCheckInSchema, staffShowtimesQuerySchema } from '@cinema/shared';
 import { getUserProfile } from '../auth/auth.service.js';
+import { listShowtimes } from '../catalog/showtimes.service.js';
 import { authenticate, authorize } from '../middlewares/auth.js';
-import { createRateLimiter, noStore, validateBody } from '../middlewares/security.js';
+import { createRateLimiter, noStore, validateBody, validateQuery } from '../middlewares/security.js';
 import { AppError, sendSuccess } from '../utils/errors.js';
 import { checkInBooking } from './staff-checkin.service.js';
+import { getStaffShowtimeAttendees } from './staff-showtimes.service.js';
 
 export function createStaffCheckInRouter({ enableRateLimit = true } = {}) {
   const router = Router();
@@ -12,10 +14,8 @@ export function createStaffCheckInRouter({ enableRateLimit = true } = {}) {
     ? createRateLimiter({ windowMs: 60_000, limit: 60 })
     : (_req, _res, next) => next();
 
-  router.post(
-    '/check-in',
+  const requireStaffActor = [
     noStore,
-    checkInLimiter,
     authenticate,
     async (req, _res, next) => {
       try {
@@ -35,6 +35,40 @@ export function createStaffCheckInRouter({ enableRateLimit = true } = {}) {
       }
       return next();
     },
+  ];
+
+  router.get('/showtimes', ...requireStaffActor, validateQuery(staffShowtimesQuerySchema), async (req, res, next) => {
+    try {
+      const query = { ...req.validatedQuery };
+      if (req.user.role !== ROLES.ADMIN) {
+        if (query.cinemaId && query.cinemaId !== req.user.cinemaId) {
+          throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy rạp.');
+        }
+        query.cinemaId = req.user.cinemaId;
+      }
+      const { items, meta } = await listShowtimes(query);
+      return sendSuccess(res, 200, items, meta);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.get('/showtimes/:showtimeId/attendees', ...requireStaffActor, async (req, res, next) => {
+    try {
+      const data = await getStaffShowtimeAttendees({
+        showtimeId: req.params.showtimeId,
+        staffUser: req.user,
+      });
+      return sendSuccess(res, 200, data);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post(
+    '/check-in',
+    checkInLimiter,
+    ...requireStaffActor,
     validateBody(staffCheckInSchema),
     async (req, res, next) => {
       try {

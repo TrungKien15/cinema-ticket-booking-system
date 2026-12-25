@@ -61,6 +61,7 @@ describe('Admin portal routes', () => {
     openPortal('/admin/cinemas');
     expect(await screen.findByRole('link', { name: 'Rạp của tôi' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Cụm rạp' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Combo bắp nước' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: cinema.name })).toBeInTheDocument();
   });
 
@@ -157,5 +158,47 @@ describe('Creating a cinema', () => {
     openPortal('/admin/cinemas');
     expect(await screen.findByRole('heading', { name: 'Rạp của tôi' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Thêm cụm rạp' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Editing a cinema', () => {
+  const showModal = HTMLDialogElement.prototype.showModal;
+  beforeAll(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
+  afterAll(() => { HTMLDialogElement.prototype.showModal = showModal; });
+
+  const updated = { ...cinema, name: 'Cinema Bến Thành' };
+  function serve(role = 'admin') {
+    fetchMock.mockImplementation(async (url, options) => {
+      if (options.method === 'PATCH') return reply(200, updated);
+      if (url.endsWith('/admin/context')) return reply(200, { user: { ...user, role, cinemaId: role === 'manager' ? cinema.id : null }, cinemas: [cinema] });
+      return reply(200, { ...cinema, phone: '02838220000', rooms: [] });
+    });
+  }
+
+  it('prefills the saved phone and shows the new name everywhere', async () => {
+    serve();
+    openPortal(`/admin/cinemas/${cinema.id}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa cụm rạp' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Sửa cụm rạp' }));
+    expect(dialog.getByLabelText('Số điện thoại (không bắt buộc)')).toHaveValue('02838220000');
+    fireEvent.change(dialog.getByLabelText('Tên cụm rạp'), { target: { value: updated.name } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Lưu' }));
+
+    expect(await screen.findByText('Đã lưu thay đổi.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: updated.name })).toBeInTheDocument();
+    const [url, request] = fetchMock.mock.calls.find(([, options]) => options.method === 'PATCH');
+    expect(url).toMatch(new RegExp(`/api/v1/cinemas/${cinema.id}$`));
+    expect(JSON.parse(request.body)).toEqual({
+      name: updated.name, address: cinema.address, city: cinema.city, phone: '02838220000', isActive: true,
+    });
+    fireEvent.click(screen.getByRole('link', { name: '← Danh sách rạp' }));
+    expect(await screen.findByRole('heading', { name: updated.name })).toBeInTheDocument();
+  });
+
+  it('is not offered to a manager', async () => {
+    serve('manager');
+    openPortal(`/admin/cinemas/${cinema.id}`);
+    expect(await screen.findByRole('heading', { name: cinema.name })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sửa cụm rạp' })).not.toBeInTheDocument();
   });
 });

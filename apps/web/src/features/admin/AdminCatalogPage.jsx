@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { catalogConfig } from './catalogConfig';
 import { CatalogForm } from './CatalogForm';
+import { readGenres } from './adminApi';
 
 function CatalogFilter({ id, label, value, options, onChange }) {
   return (
@@ -24,8 +25,9 @@ function CatalogFilter({ id, label, value, options, onChange }) {
 
 export function AdminCatalogPage() {
   const { resource } = useParams();
+  const { user } = useOutletContext();
   const config = Object.hasOwn(catalogConfig, resource) ? catalogConfig[resource] : null;
-  if (!config) return <h1 className="text-2xl font-bold">Không tìm thấy danh mục</h1>;
+  if (!config || (config.adminOnly && user.role !== 'admin')) return <h1 className="text-2xl font-bold">Không tìm thấy danh mục</h1>;
   return <CatalogTable key={resource} resource={resource} config={config} />;
 }
 
@@ -37,7 +39,7 @@ function CatalogTable({ resource, config }) {
   const [editor, setEditor] = useState(null);
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
-  const canEdit = user.role === 'admin' || resource === 'rooms';
+  const canEdit = user.role === 'admin';
   const key = ['admin-catalog', accessToken, resource];
   const result = useQuery({
     queryKey: [...key, params], retry: false, gcTime: 0,
@@ -49,6 +51,13 @@ function CatalogTable({ resource, config }) {
       return { items: z.array(config.rowSchema).parse(payload.data), meta: adminCatalogMetaSchema.parse(payload.meta) };
     },
   });
+
+  const genres = useQuery({
+    queryKey: ['genres'], queryFn: ({ signal }) => readGenres(signal), retry: false,
+    enabled: Boolean(config.usesGenres && canEdit),
+  });
+  // Without the genre list a save would clear the genres of the movie, so the form waits for it.
+  const formReady = !config.usesGenres || genres.isSuccess;
 
   function updateParams(changes) {
     setSearch({ ...Object.fromEntries(search), ...changes, page: String(changes.page ?? 1) });
@@ -74,10 +83,14 @@ function CatalogTable({ resource, config }) {
   }, [totalPages, params.page, setSearch]);
 
   async function save(values) {
-    const payload = await apiRequest(`/admin/${resource}${editor.id ? `/${editor.id}` : ''}`, {
+    const payload = await apiRequest(`${config.savePath ?? `/admin/${resource}`}${editor.id ? `/${editor.id}` : ''}`, {
       method: editor.id ? 'PATCH' : 'POST',
       headers: { Authorization: `Bearer ${accessToken}` },
-      body: JSON.stringify(values),
+      body: JSON.stringify(config.toPayload?.(values, editor.id ? editor : null) ?? values),
+    }).catch((failure) => {
+      // The API names the clash after the URL slug derived from the movie title.
+      if (failure.code === 'MOVIE_EXISTS') failure.message = 'Đã có phim trùng tên. Vui lòng chọn tên khác.';
+      throw failure;
     });
     if (payload?.success !== true) throw new Error('Invalid save response');
     await client.invalidateQueries({ queryKey: key });
@@ -85,12 +98,14 @@ function CatalogTable({ resource, config }) {
     setNotice('Đã lưu thay đổi.');
   }
 
-  const columns = canEdit ? [...config.columns, {
+  const columns = canEdit || resource === 'rooms' ? [...config.columns, {
     key: 'actions', label: 'Thao tác',
     render: (row) => (
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" aria-label={`Sửa ${row.title ?? row.name}`}
-          onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
+        {canEdit && (
+          <Button variant="outline" size="sm" aria-label={`Sửa ${row.title ?? row.name}`}
+            onClick={() => { setNotice(''); setEditor(row); }}>Sửa</Button>
+        )}
         {resource === 'rooms' && (
           <Link to={`/admin/rooms/${row.id}/seats`} aria-label={`Sơ đồ ghế ${row.name}`}
             className="inline-flex h-8 items-center rounded-md border border-white/12 px-3 text-sm font-medium hover:bg-white/[0.05] focus-visible:outline-2 focus-visible:outline-rose-500">
@@ -137,7 +152,10 @@ function CatalogTable({ resource, config }) {
         isLoading={result.isFetching || result.isPending} error={result.isError}
         meta={result.data?.meta ?? { page: params.page, pageSize: params.pageSize, total: 0, totalPages: 0 }}
         onRetry={() => result.refetch()} onPageChange={(page) => updateParams({ page })} />
-      {editor && <CatalogForm config={config} record={editor.id ? editor : null} cinemas={cinemas} onSave={save} onClose={() => setEditor(null)} />}
+      {editor && !formReady && (genres.isError
+        ? <div className="flex flex-wrap items-center gap-3"><p role="alert" className="text-sm text-rose-300">Chưa thể tải danh sách thể loại.</p><Button variant="outline" size="sm" onClick={() => genres.refetch()}>Tải lại thể loại</Button></div>
+        : <p role="status" className="text-sm text-slate-400">Đang tải danh sách thể loại…</p>)}
+      {editor && formReady && <CatalogForm config={config} record={editor.id ? editor : null} cinemas={cinemas} genres={genres.data} onSave={save} onClose={() => setEditor(null)} />}
     </>
   );
 }

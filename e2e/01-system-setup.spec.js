@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { randomSlot, vietnamLocal } from './support/api.js';
-import { ACCOUNTS, runId } from './support/env.js';
+import { ACCOUNTS, API_URL, runId } from './support/env.js';
 import { signIn } from './support/ui.js';
 
 // §2.2 flow 1 — an admin sets the system up: cinema → room and seat map → movie (and genres)
@@ -45,6 +45,15 @@ test.describe.serial('system setup', () => {
     });
     await expect(admin.getByText(`Đã thêm cụm rạp ${cinemaName}.`)).toBeVisible();
     await expect(admin.getByRole('main').getByText(cinemaName).first()).toBeVisible();
+  });
+
+  test('admin edits the cinema', async () => {
+    await admin.getByRole('main').locator('a', { hasText: 'Xem chi tiết' })
+      .and(admin.locator(`xpath=//h2[normalize-space()="${cinemaName}"]/..//a`)).click();
+    await admin.getByRole('button', { name: 'Sửa cụm rạp' }).click();
+    await fillCatalogForm('Sửa cụm rạp', { 'Địa chỉ': '2 Võ Văn Ngân, Thủ Đức', 'Số điện thoại (không bắt buộc)': '02838220000' });
+    await expect(admin.getByText('Đã lưu thay đổi.')).toBeVisible();
+    await expect(admin.getByText('2 Võ Văn Ngân, Thủ Đức')).toBeVisible();
   });
 
   test('admin adds a room and lays out its seat map', async () => {
@@ -93,9 +102,21 @@ test.describe.serial('system setup', () => {
     await expect(admin.getByText('Đã lưu thay đổi.')).toBeVisible();
   });
 
-  test.fixme('admin assigns genres to the movie', async () => {
-    // Missing in the core API: only GET /genres exists, and the movie form has no genre field.
-    // Needs e.g. PUT /admin/movies/:id/genres { genreIds: uuid[] } before the UI can be built.
+  test('admin assigns genres to the movie', async () => {
+    await admin.getByLabel('Tìm kiếm').fill(movieTitle);
+    await admin.getByRole('button', { name: 'Tìm', exact: true }).click();
+    await admin.getByRole('button', { name: `Sửa ${movieTitle}` }).click();
+    await admin.getByRole('dialog', { name: 'Sửa phim' }).getByRole('checkbox', { name: 'Hành động' }).check();
+    await fillCatalogForm('Sửa phim', { 'Đạo diễn': 'Đạo diễn E2E' });
+    await expect(admin.getByRole('row', { name: new RegExp(movieTitle) })).toContainText('Hành động');
+
+    // A later edit of another field keeps the genres and the age rating.
+    await admin.getByRole('button', { name: `Sửa ${movieTitle}` }).click();
+    await fillCatalogForm('Sửa phim', { 'Thời lượng (phút)': '110' });
+    const row = admin.getByRole('row', { name: new RegExp(movieTitle) });
+    await expect(row).toContainText('110');
+    await expect(row).toContainText('Hành động');
+    await expect(row).toContainText('T13');
   });
 
   test('admin configures ticket pricing', async () => {
@@ -123,9 +144,25 @@ test.describe.serial('system setup', () => {
       new Intl.NumberFormat('vi-VN').format(Number(price)));
   });
 
-  test.fixme('admin configures concession combos', async () => {
-    // Missing in the core API: only GET /combos exists. Needs POST/PATCH /admin/combos
-    // (name, description, priceVnd, imageUrl, isActive) before the admin UI can be built.
+  test('admin configures concession combos', async ({ request }) => {
+    const name = `Combo E2E ${id}`;
+    const onSale = async () => {
+      const response = await request.get(`${API_URL}/combos`);
+      return (await response.json()).data.some((combo) => combo.name === name);
+    };
+    await admin.goto('/admin/catalog/combos');
+    await admin.getByRole('button', { name: 'Thêm combo' }).click();
+    await fillCatalogForm('Thêm combo', { 'Tên combo': name, 'Mô tả': '1 bắp lớn, 2 nước', 'Giá bán (đ)': '109000' });
+    await expect(admin.getByText('Đã lưu thay đổi.')).toBeVisible();
+    expect(await onSale()).toBe(true);
+
+    // Take it off sale again so that repeated runs do not fill the customers' combo list.
+    await admin.getByLabel('Tìm kiếm').fill(name);
+    await admin.getByRole('button', { name: 'Tìm', exact: true }).click();
+    await admin.getByRole('button', { name: `Sửa ${name}` }).click();
+    await fillCatalogForm('Sửa combo', { 'Hoạt động': 'Ngừng hoạt động' });
+    await expect(admin.getByRole('row', { name: new RegExp(name) })).toContainText('Ngừng hoạt động');
+    expect(await onSale()).toBe(false);
   });
 
   test('admin schedules a showtime that customers can book', async () => {

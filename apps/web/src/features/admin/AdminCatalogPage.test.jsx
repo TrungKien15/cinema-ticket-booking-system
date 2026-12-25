@@ -6,16 +6,27 @@ import { AdminCatalogPage } from './AdminCatalogPage';
 
 const fetchMock = vi.fn();
 const id = '10000000-0000-4000-8000-000000000001';
-const movie = { id, title: 'Mai', durationMinutes: 120, releaseDate: '2026-12-01', ageRating: 'P', status: 'now_showing' };
+const genres = [
+  { id: '40000000-0000-4000-8000-000000000001', name: 'Tâm lý' },
+  { id: '40000000-0000-4000-8000-000000000002', name: 'Hành động' },
+];
+const movie = {
+  id, title: 'Mai', durationMinutes: 120, releaseDate: '2026-12-01', ageRating: 'T18', status: 'now_showing',
+  description: 'Chuyện của Mai', director: 'Trấn Thành', cast: 'Phương Anh Đào, Tuấn Trần',
+  posterUrl: '/posters/mai.svg', trailerUrl: null, genres: ['Tâm lý'],
+};
+const room = { id, name: 'Phòng 01', cinemaId: id, cinemaName: 'Cinema HCM', format: '2D', totalRows: 5, totalCols: 8, isActive: true };
+const combo = { id, name: 'Combo Solo', description: null, priceVnd: 79000, imageUrl: null, isActive: true };
 const cinema = { id, name: 'Cinema HCM' };
 const showModal = HTMLDialogElement.prototype.showModal;
 
 beforeAll(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
 afterAll(() => { HTMLDialogElement.prototype.showModal = showModal; });
 beforeEach(() => {
-  fetchMock.mockReset().mockImplementation(async (_url, options) => {
+  fetchMock.mockReset().mockImplementation(async (url, options) => {
+    if (url.endsWith('/genres')) return new Response(JSON.stringify({ success: true, data: genres }), { status: 200 });
     const payload = options.method ? { success: true, data: { id } } : {
-      success: true, data: [movie], meta: { page: 1, pageSize: 10, total: 11, totalPages: 2 },
+      success: true, data: [url.includes('/admin/combos') ? combo : url.includes('/admin/rooms') ? room : movie], meta: { page: 1, pageSize: 10, total: 11, totalPages: 2 },
     };
     return new Response(JSON.stringify(payload), { status: 200 });
   });
@@ -72,7 +83,7 @@ describe('Admin catalog screens', () => {
     openPage();
     await screen.findByText('Mai');
     fireEvent.click(screen.getByRole('button', { name: 'Thêm phim' }));
-    const dialog = screen.getByRole('dialog', { name: 'Thêm phim' });
+    const dialog = await screen.findByRole('dialog', { name: 'Thêm phim' });
     expect(within(dialog).getByLabelText('Trạng thái')).toHaveValue('coming_soon');
     expect(screen.getAllByLabelText('Trạng thái')).toHaveLength(2);
   });
@@ -84,14 +95,98 @@ describe('Admin catalog screens', () => {
     expect(screen.queryByRole('button', { name: 'Sửa Mai' })).not.toBeInTheDocument();
   });
 
-  it('saves an edited movie without sending its hidden metadata', async () => {
+  const lastSave = () => {
+    const [url, options] = fetchMock.mock.calls.find(([, request]) => request.method);
+    return { path: new URL(url).pathname, method: options.method, body: JSON.parse(options.body) };
+  };
+  const setField = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('sends every field with its genres when a movie is edited, except unchanged links', async () => {
     openPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Sửa Mai' }));
-    fireEvent.change(screen.getByLabelText('Tên phim'), { target: { value: 'Mai cập nhật' } });
+    expect(await screen.findByRole('checkbox', { name: 'Tâm lý' })).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hành động' }));
+    setField('Tên phim', 'Mai cập nhật');
     fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     expect(await screen.findByText('Đã lưu thay đổi.')).toBeInTheDocument();
-    const mutation = fetchMock.mock.calls.find(([, options]) => options.method === 'PATCH');
-    expect(mutation[0]).toMatch(new RegExp(`/admin/movies/${id}$`));
-    expect(JSON.parse(mutation[1].body)).toEqual({ ...movie, id: undefined, title: 'Mai cập nhật' });
+
+    const { path, method, body } = lastSave();
+    expect(method).toBe('PATCH');
+    expect(path).toMatch(new RegExp(`/api/v1/movies/${id}$`));
+    // The API resets missing fields to defaults, and rejects the seeded site-relative poster path.
+    expect(body).toEqual({
+      title: 'Mai cập nhật', durationMinutes: 120, releaseDate: '2026-12-01', ageRating: 'T18', status: 'now_showing',
+      description: 'Chuyện của Mai', director: 'Trấn Thành', cast: 'Phương Anh Đào, Tuấn Trần',
+      genreIds: genres.map((genre) => genre.id),
+    });
+  });
+
+  it('checks changed movie links and previews the poster', async () => {
+    openPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa Mai' }));
+    await screen.findByRole('dialog', { name: 'Sửa phim' });
+    setField('URL trailer', 'khong-phai-url');
+    setField('URL ảnh poster', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Liên kết phải là URL đầy đủ, bắt đầu bằng https://.')).toBeInTheDocument();
+    expect(screen.getByText('Chưa thể xóa liên kết đã lưu. Hãy nhập liên kết khác.')).toBeInTheDocument();
+
+    setField('URL trailer', 'https://example.test/trailer');
+    setField('URL ảnh poster', 'https://example.test/mai.jpg');
+    expect(screen.getByRole('img', { name: 'Xem trước ảnh' })).toHaveAttribute('src', 'https://example.test/mai.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Đã lưu thay đổi.')).toBeInTheDocument();
+    expect(lastSave().body).toMatchObject({ posterUrl: 'https://example.test/mai.jpg', trailerUrl: 'https://example.test/trailer' });
+  });
+
+  it('keeps the movie form closed until the genres are loaded', async () => {
+    const respond = fetchMock.getMockImplementation();
+    let genresDown = true;
+    fetchMock.mockImplementation(async (url, options) => (url.endsWith('/genres') && genresDown
+      ? new Response('{}', { status: 500 }) : respond(url, options)));
+    openPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa Mai' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa thể tải danh sách thể loại.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    genresDown = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại thể loại' }));
+    expect(await screen.findByRole('dialog', { name: 'Sửa phim' })).toBeInTheDocument();
+  });
+
+  it('adds a concession combo', async () => {
+    openPage('/admin/catalog/combos');
+    await screen.findByRole('cell', { name: 'Combo Solo' });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm combo' }));
+    setField('Tên combo', 'Combo Gia Đình');
+    setField('Giá bán (đ)', '199000');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Đã lưu thay đổi.')).toBeInTheDocument();
+    expect(lastSave()).toMatchObject({
+      method: 'POST', path: expect.stringMatching('/admin/combos$'),
+      body: { name: 'Combo Gia Đình', priceVnd: 199000, isActive: true },
+    });
+  });
+
+  it('lets a manager view rooms and seat maps but not change rooms', async () => {
+    openPage('/admin/catalog/rooms', 'manager');
+    expect(await screen.findByRole('link', { name: 'Sơ đồ ghế Phòng 01' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Thêm phòng chiếu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sửa Phòng 01' })).not.toBeInTheDocument();
+  });
+
+  it('keeps combos out of reach of a manager', () => {
+    openPage('/admin/catalog/combos', 'manager');
+    expect(screen.getByRole('heading', { name: 'Không tìm thấy danh mục' })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('takes a combo off sale', async () => {
+    openPage('/admin/catalog/combos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa Combo Solo' }));
+    setField('Hoạt động', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    expect(await screen.findByText('Đã lưu thay đổi.')).toBeInTheDocument();
+    expect(lastSave()).toMatchObject({ method: 'PATCH', body: { name: 'Combo Solo', isActive: false } });
   });
 });

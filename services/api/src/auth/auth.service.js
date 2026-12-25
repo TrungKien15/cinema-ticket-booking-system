@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
-import { buildEmailVerificationUrl } from '@cinema/shared';
+import { buildEmailVerificationUrl, buildPasswordResetUrl } from '@cinema/shared';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
@@ -8,6 +8,7 @@ import { AppError } from '../utils/errors.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   EMAIL_VERIFY_TTL_MS,
+  PASSWORD_RESET_TTL_MS,
   REFRESH_TOKEN_TTL_MS,
   generateOpaqueToken,
   hashToken,
@@ -62,6 +63,27 @@ async function dispatchVerificationNotification(email, fullName, rawToken) {
     }
   } catch (err) {
     logger.warn({ error: err?.message }, 'Could not deliver account verification email');
+  }
+}
+
+async function dispatchPasswordResetNotification(email, fullName, rawToken) {
+  try {
+    const resetUrl = buildPasswordResetUrl(env.CLIENT_URL, rawToken);
+    const response = await fetch(`${env.NOTIFICATION_API_URL}/notifications/reset-password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Internal-Api-Key': env.INTERNAL_API_KEY,
+      },
+      body: JSON.stringify({ email, fullName, resetUrl }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      logger.warn({ status: response.status }, 'Notification API returned non-OK for password reset email');
+    }
+  } catch (err) {
+    logger.warn({ error: err?.message }, 'Could not deliver password reset email');
   }
 }
 
@@ -267,6 +289,93 @@ export async function getUserProfile(userId) {
     throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng');
   }
   return toSafeUserDto(user);
+}
+
+export async function updateUserProfile(userId, { fullName, phoneNumber }) {
+  const updates = { updated_at: new Date() };
+  if (fullName !== undefined) updates.full_name = fullName;
+  if (phoneNumber !== undefined) updates.phone = phoneNumber;
+
+  const updatedCount = await db('users').where({ id: userId }).update(updates);
+  if (!updatedCount) {
+    throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy người dùng');
+  }
+  return getUserProfile(userId);
+}
+
+export async function requestPasswordReset({ email }) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const genericResponse = {
+    message: 'Nếu email tồn tại trong hệ thống, liên kết đặt lại mật khẩu đã được gửi.',
+  };
+
+  const user = await db('users')
+    .where({ email: normalizedEmail })
+    .first('id', 'email', 'full_name', 'status');
+
+  if (!user || user.status !== 'active') {
+    return genericResponse;
+  }
+
+  // Khang's notification endpoint requires a 64-character lowercase hex token.
+  const rawToken = generateOpaqueToken(32);
+  const now = new Date();
+
+  await db.transaction(async (trx) => {
+    await trx('email_verification_tokens')
+      .where({ user_id: user.id, purpose: 'reset_password' })
+      .whereNull('used_at')
+      .update({ used_at: now });
+
+    await trx('email_verification_tokens').insert({
+      user_id: user.id,
+      token_hash: hashToken(rawToken),
+      purpose: 'reset_password',
+      expires_at: new Date(now.getTime() + PASSWORD_RESET_TTL_MS),
+    });
+  });
+
+  await dispatchPasswordResetNotification(user.email, user.full_name, rawToken);
+  return genericResponse;
+}
+
+export async function resetUserPassword({ token, newPassword }) {
+  const tokenHash = hashToken(token);
+  const now = new Date();
+  const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+  await db.transaction(async (trx) => {
+    const tokenRecord = await trx('email_verification_tokens')
+      .where({ token_hash: tokenHash, purpose: 'reset_password' })
+      .forUpdate()
+      .first('id', 'user_id', 'expires_at', 'used_at');
+
+    if (!tokenRecord) {
+      throw new AppError(400, 'INVALID_TOKEN', 'Liên kết đặt lại mật khẩu không hợp lệ');
+    }
+
+    if (tokenRecord.used_at || new Date(tokenRecord.expires_at).getTime() <= now.getTime()) {
+      throw new AppError(410, 'TOKEN_EXPIRED', 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được sử dụng');
+    }
+
+    const user = await trx('users').where({ id: tokenRecord.user_id }).first('id', 'status');
+    if (!user || user.status === 'locked') {
+      throw new AppError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên');
+    }
+
+    await trx('email_verification_tokens')
+      .where({ user_id: user.id, purpose: 'reset_password' })
+      .whereNull('used_at')
+      .update({ used_at: now });
+
+    await trx('users')
+      .where({ id: user.id })
+      .update({ password_hash: newHash, updated_at: now });
+
+    await revokeAllUserRefreshTokens(user.id, trx);
+  });
+
+  return { passwordReset: true };
 }
 
 export async function changeUserPassword(userId, { currentPassword, newPassword }) {
