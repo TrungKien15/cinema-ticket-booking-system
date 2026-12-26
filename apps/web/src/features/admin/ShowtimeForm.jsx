@@ -27,17 +27,17 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const query = useDebounce(search.trim());
-  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { register, control, setValue, setError: setFieldError, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(schedulingFormSchema),
     defaultValues: { cinemaId: initialCinemaId || cinemas[0]?.id || '', movieId: '', roomId: '', startsAtLocal: '', basePriceVnd: 95000 },
   });
   const [cinemaId, movieId, roomId] = useWatch({ control, name: ['cinemaId', 'movieId', 'roomId'] });
   const rooms = useQuery({
-    queryKey: ['scheduling-rooms', accessToken, cinemaId], enabled: Boolean(cinemaId), retry: false, gcTime: 0,
+    queryKey: ['scheduling-rooms', cinemaId], enabled: Boolean(cinemaId), retry: false, gcTime: 0,
     queryFn: ({ signal }) => readSchedulingRooms(cinemaId, accessToken, signal),
   });
   const movies = useQuery({
-    queryKey: ['scheduling-movies', accessToken, query, page], retry: false, gcTime: 0,
+    queryKey: ['scheduling-movies', query, page], retry: false, gcTime: 0,
     queryFn: ({ signal }) => readSchedulingMovies({ q: query, page, pageSize: 20 }, accessToken, signal),
   });
   const movie = movies.data?.items.find((item) => item.id === movieId);
@@ -47,9 +47,14 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
   async function submit(values) {
     if (loading || movies.isError || rooms.isError || !movie || !room) return;
     setError('');
+    const { startsAtLocal, ...data } = values;
+    const startsAt = new Date(`${startsAtLocal}:00+07:00`);
+    if (startsAt <= new Date()) {
+      setFieldError('startsAtLocal', { type: 'past', message: 'Giờ bắt đầu phải ở tương lai.' });
+      return;
+    }
     try {
-      const { startsAtLocal, ...data } = values;
-      await onSave({ ...data, startsAt: new Date(`${startsAtLocal}:00+07:00`).toISOString() });
+      await onSave({ ...data, startsAt: startsAt.toISOString() });
     } catch (failure) { setError(schedulingError(failure)); }
   }
 
@@ -59,7 +64,7 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
   }
 
   function validation(name) {
-    return errors[name] && <p id={`showtime-${name}-error`} className="text-sm text-rose-300">Vui lòng kiểm tra giá trị đã nhập.</p>;
+    return errors[name] && <p id={`showtime-${name}-error`} className="text-sm text-rose-300">{errors[name].type === 'past' ? errors[name].message : 'Vui lòng kiểm tra giá trị đã nhập.'}</p>;
   }
 
   return (
@@ -120,6 +125,7 @@ export function ShowtimeForm({ cinemas, initialCinemaId, accessToken, onSave, on
               {validation('basePriceVnd')}
             </div>
           </div>
+          <p className="text-sm text-slate-400">Bảng giá vé đang hoạt động được ưu tiên. Giá cơ bản chỉ dùng cho loại ghế chưa có trong bảng giá.</p>
         </fieldset>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-white/[0.08] pt-4">

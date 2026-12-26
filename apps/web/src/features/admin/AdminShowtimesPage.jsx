@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
-import { schedulingQuerySchema } from '@cinema/shared';
+import { schedulingQuerySchema, showtimeOpensAt } from '@cinema/shared';
 import { DataTable } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,30 @@ import { SHOWTIME_STATUSES as statuses } from '@/lib/showtimeStatus';
 import { formatCurrencyVND, formatDateTimeVN, getDateKeyVN } from '@/lib/utils';
 import { SchedulingDialog, ShowtimeForm } from './ShowtimeForm';
 import { readScheduledShowtimes, saveScheduledShowtime, schedulingError } from './showtimeSchedulingApi';
+
+/** The steps a showtime can be moved to. None of them can be undone. */
+const TRANSITIONS = {
+  started: { action: 'Bắt đầu chiếu', title: 'Bắt đầu chiếu', text: 'Suất chiếu sẽ ngừng mở bán và chuyển sang đang chiếu.' },
+  completed: { action: 'Hoàn tất', title: 'Hoàn tất suất chiếu', text: 'Suất chiếu sẽ được đánh dấu đã hoàn tất.' },
+  cancelled: {
+    action: 'Hủy suất', title: 'Hủy suất chiếu',
+    text: 'Suất chiếu sẽ ngừng bán. Vé đã thanh toán được tự động hoàn 100% và khách nhận email báo hủy; vé đã soát không được tự hoàn.',
+  },
+};
+const NEXT_STATUS = { on_sale: 'started', started: 'completed' };
+
+/** The API starts a showtime no earlier than 60 minutes before its time. */
+function isTooEarly({ row, status }) {
+  return status === 'started' && showtimeOpensAt(row.startsAt) > new Date();
+}
+
+/** Warns when a showtime is moved on before its scheduled time. */
+function earlyWarning({ row, status }) {
+  if (isTooEarly({ row, status })) return `Chưa thể bắt đầu. Suất này bắt đầu được từ ${formatDateTimeVN(showtimeOpensAt(row.startsAt))}.`;
+  if (status === 'started' && Date.parse(row.startsAt) > Date.now()) return 'Chưa tới giờ chiếu. Khách sẽ không đặt được vé suất này nữa.';
+  if (status === 'completed' && Date.parse(row.endsAt) > Date.now()) return 'Suất chiếu chưa tới giờ kết thúc. Vé chưa soát sẽ không soát được nữa.';
+  return null;
+}
 
 export function AdminShowtimesPage() {
   const { user, cinemas, accessToken } = useOutletContext();
@@ -23,7 +47,7 @@ export function AdminShowtimesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
-  const key = ['admin-showtimes', accessToken];
+  const key = ['admin-showtimes', user.id];
   const result = useQuery({
     queryKey: [...key, params], retry: false, gcTime: 0, staleTime: 0,
     queryFn: ({ signal }) => readScheduledShowtimes(params, accessToken, signal),
@@ -78,10 +102,13 @@ export function AdminShowtimesPage() {
     { key: 'actions', label: 'Thao tác', render: (row) => (
       <div className="flex flex-wrap items-center gap-2">
         {['on_sale', 'started'].includes(row.status) && (
-          <Button size="sm" variant="outline" aria-label={`${row.status === 'on_sale' ? 'Bắt đầu chiếu' : 'Hoàn tất'} ${row.movieTitle}`}
-            onClick={() => { setError(''); setNotice(''); setTransition({ row, status: row.status === 'on_sale' ? 'started' : 'completed' }); }}>
-            {row.status === 'on_sale' ? 'Bắt đầu chiếu' : 'Hoàn tất'}
-          </Button>
+          [NEXT_STATUS[row.status], 'cancelled'].map((status) => (
+            <Button key={status} size="sm" variant="outline" className={status === 'cancelled' ? 'text-rose-300' : undefined}
+              aria-label={`${TRANSITIONS[status].action} ${row.movieTitle}`}
+              onClick={() => { setError(''); setNotice(''); setTransition({ row, status }); }}>
+              {TRANSITIONS[status].action}
+            </Button>
+          ))
         )}
         {row.status === 'on_sale' && <Link className="text-sm font-medium text-rose-400 underline" to={`/booking/${row.id}`}>Xem đặt vé</Link>}
         <Link className="text-sm font-medium text-rose-400 underline" to={`/admin/bookings?showtimeId=${row.id}`} aria-label={`Đơn đặt ${row.movieTitle}`}>Đơn đặt</Link>
@@ -128,15 +155,16 @@ export function AdminShowtimesPage() {
           setNotice(`Đã tạo và mở bán suất chiếu ${saved.movieTitle}.`);
           setSearch({ cinemaId: saved.cinemaId, status: 'on_sale', date: getDateKeyVN(saved.startsAt), page: '1' });
         }} />}
-      {transition && <SchedulingDialog title={transition.status === 'started' ? 'Bắt đầu chiếu' : 'Hoàn tất suất chiếu'} onClose={() => setTransition(null)} busy={pending}>
+      {transition && <SchedulingDialog title={TRANSITIONS[transition.status].title} onClose={() => setTransition(null)} busy={pending}>
         <form onSubmit={confirmTransition} className="space-y-4">
           <p>{transition.row.movieTitle} · {transition.row.roomName}</p>
           <p className="text-sm text-slate-400">{formatDateTimeVN(transition.row.startsAt)} (giờ Việt Nam)</p>
-          <p className="text-sm">{transition.status === 'started' ? 'Suất chiếu sẽ ngừng mở bán và chuyển sang đang chiếu.' : 'Suất chiếu sẽ được đánh dấu đã hoàn tất.'}</p>
+          <p className="text-sm">{TRANSITIONS[transition.status].text} Thao tác này không thể hoàn tác.</p>
+          {earlyWarning(transition) && <p className="text-sm text-amber-300">{earlyWarning(transition)}</p>}
           {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
           <div className="flex justify-end gap-2 border-t border-white/[0.08] pt-4">
             <Button variant="outline" onClick={() => setTransition(null)} disabled={pending}>Quay lại</Button>
-            <Button type="submit" disabled={pending}>{pending ? 'Đang cập nhật…' : 'Xác nhận'}</Button>
+            <Button type="submit" disabled={pending || isTooEarly(transition)}>{pending ? 'Đang cập nhật…' : 'Xác nhận'}</Button>
           </div>
         </form>
       </SchedulingDialog>}
