@@ -29,14 +29,14 @@ export const router = createBrowserRouter([
     lazy: async () => ({ Component: (await import('@/features/staff/StaffLayout')).StaffLayout }),
     errorElement: <ErrorBoundary />,
     HydrateFallback: RouteFallback,
-  },
-  {
     children: [
       { index: true, element: <Navigate to="/staff/check-in" replace /> },
       { path: 'check-in', lazy: async () => ({ Component: (await import('@/features/staff/StaffCheckInPage')).StaffCheckInPage }) },
       { path: 'showtimes', lazy: async () => ({ Component: (await import('@/features/staff/StaffShowtimesPage')).StaffShowtimesPage }) },
       { path: 'showtimes/:showtimeId', lazy: async () => ({ Component: (await import('@/features/staff/AttendeesPage')).AttendeesPage }) },
     ],
+  },
+  {
     path: '/',
     element: <RootLayout />,
     errorElement: <ErrorBoundary />,
@@ -120,6 +120,14 @@ export const router = createBrowserRouter([
       {
         path: 'verify-email',
         lazy: async () => ({ Component: (await import('@/features/auth/VerifyEmailPage')).VerifyEmailPage }),
+      },
+      {
+        path: 'forgot-password',
+        lazy: async () => ({ Component: (await import('@/features/auth/ForgotPasswordPage')).ForgotPasswordPage }),
+      },
+      {
+        path: 'reset-password',
+        lazy: async () => ({ Component: (await import('@/features/auth/ResetPasswordPage')).ResetPasswordPage }),
       },
       {
         path: '*',

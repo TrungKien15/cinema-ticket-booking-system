@@ -41,6 +41,7 @@ function readAccessToken(session) {
 export async function login(credentials) {
   const session = await authRequest('login', credentials, (status, code) => {
     if (code === 'EMAIL_NOT_VERIFIED') return 'Vui lòng xác thực email trước khi đăng nhập.';
+    if (code === 'ACCOUNT_LOCKED') return 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.';
     if (status === 401) return 'Email hoặc mật khẩu không đúng.';
   });
   return readAccessToken(session);
@@ -68,5 +69,18 @@ export function verifyEmail(token) {
     if ([400, 404, 410, 422].includes(status)) {
       return 'Liên kết xác thực đã hết hạn hoặc không hợp lệ.';
     }
+  });
+}
+
+/** Asks for a reset link. The answer is the same whether or not the email has an account. */
+export function requestPasswordReset(email) {
+  return authRequest('forgot-password', { email });
+}
+
+export function resetPassword(token, newPassword) {
+  return authRequest('reset-password', { token, newPassword }, (status, code) => {
+    if (code === 'ACCOUNT_LOCKED') return 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.';
+    if ([400, 404, 410].includes(status)) return 'Liên kết đặt lại mật khẩu đã hết hạn hoặc không hợp lệ.';
+    if (status === 422) return 'Mật khẩu mới chưa hợp lệ. Vui lòng kiểm tra lại.';
   });
 }

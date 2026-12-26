@@ -7,7 +7,7 @@ import { useAuth } from './AuthContext';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';
 
 // Only same-app paths that pages set on purpose; never an external URL.
-const RETURN_PATHS = new Set(['/admin', '/staff/check-in', '/account', '/account/bookings']);
+const RETURN_PATHS = new Set(['/admin', '/staff/check-in', '/staff/showtimes', '/account', '/account/bookings']);
 function returnPath(state) {
   if (RETURN_PATHS.has(state?.returnTo)) return state.returnTo;
   return state?.returnToAdmin ? '/admin' : '/';
@@ -59,6 +59,7 @@ export function LoginPage() {
           field={register('password')}
           error={errors.password?.message}
         />
+        <p className="text-right text-sm"><Link to="/forgot-password" className={authLinkClass}>Quên mật khẩu?</Link></p>
         <AuthError message={errors.root?.message} />
         <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>
           {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
