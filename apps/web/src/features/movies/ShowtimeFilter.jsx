@@ -13,8 +13,9 @@ const FORMAT_OPTIONS = [
 const SLOT_OPTIONS = [
   { value: 'all', label: 'Tất cả khung giờ' },
   { value: 'morning', label: 'Sáng (trước 12:00)' },
-  { value: 'afternoon', label: 'Chiều (12:00 – 17:59)' },
-  { value: 'evening', label: 'Tối (từ 18:00)' },
+  { value: 'afternoon', label: 'Chiều (12:00 – 16:59)' },
+  { value: 'evening', label: 'Tối (17:00 – 21:59)' },
+  { value: 'late', label: 'Khuya (từ 22:00)' },
 ];
 
 const DARK_SELECT_CLASS =

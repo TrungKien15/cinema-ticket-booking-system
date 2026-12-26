@@ -62,7 +62,7 @@ function BookingItem({ booking, onCancelRequest }) {
 }
 
 export function BookingHistoryPage() {
-  const { accessToken } = useOutletContext();
+  const { accessToken, userId } = useOutletContext();
   const client = useQueryClient();
   const [search, setSearch] = useSearchParams();
   const [cancelling, setCancelling] = useState(null);
@@ -72,7 +72,7 @@ export function BookingHistoryPage() {
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
   const history = useQuery({
-    queryKey: ['my-bookings', accessToken, { page, status }],
+    queryKey: ['my-bookings', userId, { page, status }],
     queryFn: ({ signal }) => readMyBookings({ page, status }, accessToken, signal),
     gcTime: 0, staleTime: 0, retry: false,
   });

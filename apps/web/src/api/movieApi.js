@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { apiRequest, ApiError, USE_MOCK } from './client';
+import { apiRequest, apiRequestAll, ApiError, USE_MOCK } from './client';
 import mockMovies from './__mocks__/movies.json';
 
 const SEEDED_POSTER_BY_SLUG = {
@@ -44,7 +44,6 @@ function normalizeMovie(movie) {
     synopsis: movie.synopsis ?? movie.description ?? '',
     genres: movie.genres ?? [],
     formats: movie.formats ?? ['2D'],
-    basePrice: movie.basePrice ?? movie.base_price_vnd ?? 95000,
   };
 }
 
@@ -76,13 +75,10 @@ export async function getMovies(filters = {}) {
   }
 
   try {
-    const params = new URLSearchParams();
-    if (filters.status && filters.status !== 'all') params.set('status', filters.status);
-    if (filters.q) params.set('q', filters.q);
-    const qs = params.toString();
-    const res = await apiRequest(`/movies${qs ? `?${qs}` : ''}`);
-    const list = res?.data ?? res;
-    return Array.isArray(list) ? list.map(normalizeMovie) : [];
+    const params = {};
+    if (filters.status && filters.status !== 'all') params.status = filters.status;
+    if (filters.q) params.q = filters.q;
+    return (await apiRequestAll('/movies', params)).map(normalizeMovie);
   } catch (err) {
     if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
       return filterMockMovies(filters);

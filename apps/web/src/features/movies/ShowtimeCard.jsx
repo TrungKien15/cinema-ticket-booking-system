@@ -63,9 +63,9 @@ export function ShowtimeCard({ showtime }) {
         </span>
       </div>
 
-      <p className="mt-2 font-mono text-xs font-medium text-slate-200 tabular-nums">
-        Từ {formatCurrencyVND(showtime.basePriceVnd)}
-      </p>
+      {showtime.minPriceVnd && (
+        <p className="mt-2 font-mono text-xs font-medium text-slate-200 tabular-nums">Từ {formatCurrencyVND(showtime.minPriceVnd)}</p>
+      )}
     </Link>
   );
 }

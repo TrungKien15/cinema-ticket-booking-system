@@ -164,6 +164,22 @@ describe('POST /api/v1/staff/check-in', () => {
     expect(second.body.error.details.checkedInAt).toEqual(expect.any(String));
   });
 
+  it('checks tickets in from 60 minutes before the showtime, not earlier', async () => {
+    const checkIn = () => request(app).post('/api/v1/staff/check-in')
+      .set('Authorization', `Bearer ${staffToken}`).send({ bookingCode: 'CIN2026CHK' });
+
+    state.bookings[0].starts_at = new Date(Date.now() + 61 * 60_000);
+    const early = await checkIn();
+    expect(early.status).toBe(409);
+    expect(early.body.error).toMatchObject({
+      code: 'CHECK_IN_TOO_EARLY', details: { startsAt: state.bookings[0].starts_at.toISOString() },
+    });
+    expect(state.bookings[0].status).toBe('confirmed');
+
+    state.bookings[0].starts_at = new Date(Date.now() + 59 * 60_000);
+    expect((await checkIn()).status).toBe(200);
+  });
+
   it('rejects forged QR token with 422 INVALID_TICKET_QR', async () => {
     const res = await request(app)
       .post('/api/v1/staff/check-in')

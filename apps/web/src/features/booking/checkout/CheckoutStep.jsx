@@ -51,7 +51,7 @@ export function CheckoutStep({ onHoldExpired }) {
   const createBookingMutation = useCreateBooking();
 
   const { data: memberProfile } = useQuery({
-    queryKey: ['auth-me', auth.accessToken],
+    queryKey: ['auth-me', auth.userId],
     queryFn: () => getCurrentUserProfile(auth.accessToken),
     enabled: Boolean(auth.isAuthenticated && auth.accessToken),
     retry: false,

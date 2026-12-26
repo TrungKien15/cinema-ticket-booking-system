@@ -10,7 +10,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 
-const EXCLUDED_PATHS = ['/booking/payment-return', '/booking/confirmation'];
+// Signing in keeps the held seats: the login page returns to this booking, which is restored from sessionStorage.
+const EXCLUDED_PATHS = ['/booking/payment-return', '/booking/confirmation', '/login'];
 
 function isExcludedNextPath(pathname = '') {
   return EXCLUDED_PATHS.some((prefix) => pathname.startsWith(prefix));

@@ -123,6 +123,7 @@ vi.mock('../src/config/db.js', () => ({ db: mockDb }));
 vi.mock('../src/bookings/payment-client.js', () => mockPaymentClient);
 
 const { createApp } = await import('../src/app.js');
+const { cancelBookingsOfShowtime } = await import('../src/bookings/booking-cancel.service.js');
 
 const BOOKING_ID = 'b0000000-0000-4000-8000-000000000088';
 const SHOWTIME_ID = '66666666-6666-4666-8666-666666666688';
@@ -296,6 +297,25 @@ describe('Booking Cancellation & Refund HTTP Endpoints (N3.1)', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('refunds and emails every paid ticket when the cinema cancels the showtime', async () => {
+    state.showtimes[0].status = 'cancelled';
+    state.showtimes[0].starts_at = new Date(Date.now() + 60_000);
+    const failing = { ...state.bookings[0], id: 'b0000000-0000-4000-8000-000000000089', booking_code: 'CINNOPAY', payment_intent_id: null };
+    const pending = { ...state.bookings[0], id: 'b0000000-0000-4000-8000-000000000090', booking_code: 'CINPENDING', status: 'pending' };
+    state.bookings.unshift(failing, pending);
+
+    await cancelBookingsOfShowtime(SHOWTIME_ID);
+
+    expect(mockPaymentClient.requestPaymentRefund).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ transactionCode: TX_CODE, amountVnd: 200_000, reason: 'Rạp hủy suất chiếu' })
+    );
+    // One ticket that cannot be refunded does not stop the others.
+    expect(state.bookings.map((booking) => booking.status)).toEqual(['confirmed', 'pending', 'cancelled']);
+    expect(sendCancellationSchema.parse(JSON.parse(fetchSpy.mock.calls[0][1].body))).toMatchObject({
+      bookingCode: 'CIN2026N31', recipientEmail: 'nhat@cinema.vn', refundPercentage: 100, reason: 'Rạp hủy suất chiếu',
+    });
   });
 
   it('allows owning customer to cancel >= 24h before showtime with 100% refund and notification', async () => {

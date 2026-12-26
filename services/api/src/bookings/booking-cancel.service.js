@@ -188,6 +188,33 @@ export async function cancelBookingById({
   return executeCancellation(booking, { reason, requestId });
 }
 
+const REFUNDS_AT_ONCE = 5;
+
+/** Refunds one ticket of a showtime that the cinema cancelled, and emails its holder. Never throws. */
+export async function cancelBookingOfCancelledShowtime(bookingId) {
+  try {
+    const booking = await loadBookingForCancellation({ 'b.id': bookingId });
+    if (booking?.showtime_status !== 'cancelled') return;
+    await executeCancellation(booking, { reason: 'Rạp hủy suất chiếu' });
+  } catch (err) {
+    // The customer, or a payment that arrived meanwhile, may have cancelled it first.
+    if (err?.code === 'BOOKING_ALREADY_CANCELLED') return;
+    logger.error({ bookingId, code: err?.code, error: err?.message }, 'Could not refund a ticket of a cancelled showtime');
+  }
+}
+
+/** Refunds the paid tickets of a cancelled showtime. A ticket that fails stays confirmed, so its holder can still cancel it. */
+export async function cancelBookingsOfShowtime(showtimeId) {
+  try {
+    const bookings = await db('bookings').where({ showtime_id: showtimeId, status: 'confirmed' }).select('id');
+    for (let start = 0; start < bookings.length; start += REFUNDS_AT_ONCE) {
+      await Promise.all(bookings.slice(start, start + REFUNDS_AT_ONCE).map(({ id }) => cancelBookingOfCancelledShowtime(id)));
+    }
+  } catch (err) {
+    logger.error({ showtimeId, error: err?.message }, 'Could not list the tickets of a cancelled showtime');
+  }
+}
+
 export async function cancelBookingByCode({
   bookingCode,
   customerEmail,

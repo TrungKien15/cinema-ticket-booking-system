@@ -61,6 +61,17 @@ export async function apiRequest(endpoint, options = {}) {
   return payload;
 }
 
+const MAX_PAGE_SIZE = 100;
+
+/** Reads every page of a paginated list, for screens that show the whole list at once. */
+export async function apiRequestAll(endpoint, params = {}) {
+  const readPage = (page) =>
+    apiRequest(`${endpoint}?${new URLSearchParams({ ...params, page, pageSize: MAX_PAGE_SIZE })}`);
+  const first = await readPage(1);
+  const others = Array.from({ length: Math.max(0, (first?.meta?.totalPages ?? 1) - 1) }, (_, index) => readPage(index + 2));
+  return [first, ...(await Promise.all(others))].flatMap((payload) => payload?.data ?? []);
+}
+
 export function createApiClient(baseUrl) {
   return (endpoint, options = {}) => apiRequest(endpoint, { baseUrl, ...options });
 }

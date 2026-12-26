@@ -78,6 +78,7 @@ const errorMessages = {
   BOOKING_EXPIRED: 'Đơn đặt vé đã hết hạn giữ chỗ.',
   SHOWTIME_CANCELLED: 'Suất chiếu của vé đã bị hủy.',
   SHOWTIME_COMPLETED: 'Suất chiếu của vé đã kết thúc.',
+  CHECK_IN_TOO_EARLY: 'Chưa tới giờ soát vé. Chỉ soát được trong vòng 60 phút trước giờ chiếu.',
   VALIDATION_ERROR: 'Mã đặt chỗ không hợp lệ.',
   RATE_LIMITED: 'Thao tác quá nhanh. Vui lòng thử lại sau ít phút.',
 };

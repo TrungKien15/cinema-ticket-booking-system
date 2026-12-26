@@ -43,7 +43,7 @@ describe('HomePage & Layout components', () => {
     expect(container.querySelector('.hero-slide-next')).not.toBeNull();
   });
 
-  it('renders MovieCard with lazy poster, fixed dimensions, alt text, and VND price', () => {
+  it('renders MovieCard with lazy poster, fixed dimensions, and alt text', () => {
     const movie = mockMovies[0];
     render(
       <MemoryRouter>
@@ -55,8 +55,14 @@ describe('HomePage & Layout components', () => {
     expect(poster).toHaveAttribute('loading', 'lazy');
     expect(poster).toHaveAttribute('width', '400');
     expect(poster).toHaveAttribute('height', '600');
-    expect(screen.getByText(/95\.000/)).toBeInTheDocument();
+    // Without a showtime on sale the API sends no price, and the card must not make one up.
+    expect(screen.queryByText(/₫/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Chọn suất chiếu/i })).toBeInTheDocument();
+  });
+
+  it('shows the lowest price of a movie on sale', () => {
+    render(<MemoryRouter><MovieCard movie={{ ...mockMovies[0], minPriceVnd: 85000 }} /></MemoryRouter>);
+    expect(screen.getByText(/^Từ 85\.000/)).toBeInTheDocument();
   });
 
   it('renders upcoming MovieCard CTA as Xem thông tin', () => {

@@ -340,6 +340,7 @@ registry.registerPath({
   path: '/movies',
   tags: ['Movies'],
   summary: 'Danh sách phim có phân trang, tìm kiếm và lọc trạng thái',
+  description: '`minPriceVnd` là giá ghế rẻ nhất trong các suất đang mở bán (đã áp bảng giá), `null` khi chưa có suất.',
   request: { query: movieQuerySchema },
   responses: { 200: ok('Danh sách phim', z.array(z.any())) },
 });
@@ -391,6 +392,7 @@ registry.registerPath({
   path: '/showtimes',
   tags: ['Showtimes'],
   summary: 'Lọc suất chiếu theo phim, rạp, ngày (Asia/Ho_Chi_Minh), định dạng và khung giờ',
+  description: '`minPriceVnd` là giá ghế rẻ nhất của suất (đã áp bảng giá). `basePriceVnd` chỉ dùng khi bảng giá thiếu loại ghế đó.',
   request: { query: showtimeQuerySchema },
   responses: { 200: ok('Danh sách suất chiếu', z.array(z.any())) },
 });
@@ -636,6 +638,7 @@ for (const method of ['post', 'patch']) {
   registry.registerPath({
     method, path: `/admin/showtimes${method === 'patch' ? '/{id}' : ''}`, tags: ['Administration'],
     summary: method === 'post' ? 'Tạo và mở bán suất chiếu' : 'Cập nhật suất chiếu theo vòng đời on_sale → started → completed',
+    ...(method === 'patch' && { description: 'Chuyển sang `cancelled` sẽ tự hoàn 100% và gửi email cho mọi vé đã thanh toán, chưa soát.' }),
     security: [{ BearerAuth: [] }],
     request: {
       ...(method === 'patch' && { params: z.object({ id: z.uuid() }) }),
@@ -645,8 +648,8 @@ for (const method of ['post', 'patch']) {
       [method === 'post' ? 201 : 200]: ok('Đã lưu suất chiếu', scheduledShowtimeSchema),
       400: err('Phòng không thuộc rạp'), 401: err('Chưa đăng nhập'), 403: err('Thiếu quyền quản trị'),
       404: err('Dữ liệu không tồn tại hoặc ngoài phạm vi'),
-      409: err('Trùng lịch, chuyển trạng thái không hợp lệ hoặc suất chiếu không còn được sửa'),
-      422: err('Thời gian, giá vé hoặc định dạng không hợp lệ'),
+      409: err('Trùng lịch, chuyển trạng thái không hợp lệ, chưa tới 60 phút trước giờ chiếu hoặc suất chiếu không còn được sửa'),
+      422: err('Giờ bắt đầu đã qua, hoặc thời gian, giá vé, định dạng không hợp lệ'),
     },
   });
 }
@@ -852,7 +855,7 @@ registry.registerPath({
     401: err('Chưa đăng nhập'),
     403: err('Tài khoản bị khóa hoặc thiếu quyền soát vé'),
     404: err('Không tìm thấy vé tại rạp được phân công'),
-    409: err('Vé đã soát trước đó, chưa thanh toán, đã hủy/hết hạn hoặc suất chiếu không hợp lệ'),
+    409: err('Vé đã soát trước đó, chưa thanh toán, đã hủy/hết hạn, chưa tới 60 phút trước giờ chiếu hoặc suất chiếu không hợp lệ'),
     422: err('Mã QR không hợp lệ hoặc bị giả mạo'),
   },
 });

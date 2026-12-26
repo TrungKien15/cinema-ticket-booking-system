@@ -51,19 +51,23 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function openPage(path = '/staff/showtimes') {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AuthContext.Provider value={{ status: 'authenticated', accessToken: 'session-token' }}>
+function openPage(path = '/staff/showtimes', auth = {}) {
+  const tree = (token) => (
+    <QueryClientProvider client={client}>
+      <AuthContext.Provider value={{ status: 'authenticated', accessToken: token, userId: staff.id, ...auth }}>
         <MemoryRouter initialEntries={[path]}><Routes>
           <Route path="/staff" element={<StaffLayout />}>
             <Route path="showtimes" element={<StaffShowtimesPage />} />
             <Route path="showtimes/:showtimeId" element={<AttendeesPage />} />
           </Route>
+          <Route path="/" element={<h1>Trang chủ</h1>} />
         </Routes></MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>
   );
+  const client = new QueryClient();
+  const { rerender } = render(tree('session-token'));
+  return { rotateToken: () => rerender(tree('rotated-token')) };
 }
 
 describe('Staff showtimes', () => {
@@ -96,6 +100,26 @@ describe('Staff showtimes', () => {
     openPage(`/staff/showtimes?cinemaId=${otherCinema.id}`);
     await screen.findByText('Mưa Đỏ');
     expect(showtimeQuery()).not.toHaveProperty('cinemaId');
+  });
+});
+
+describe('Staff session', () => {
+  it('keeps what was typed when the access token is replaced', async () => {
+    const { rotateToken } = openPage(`/staff/showtimes/${showtime.id}`);
+    fireEvent.change(await screen.findByLabelText('Tìm kiếm'), { target: { value: 'vãng' } });
+    rotateToken();
+    expect(screen.getByLabelText('Tìm kiếm')).toHaveValue('vãng');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+    await waitFor(() => expect(api.mock.lastCall[1].headers.Authorization).toBe('Bearer rotated-token'));
+  });
+
+  it('signs out from the staff pages', async () => {
+    const signOut = vi.fn();
+    openPage('/staff/showtimes', { signOut });
+    fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(screen.getByRole('heading', { name: 'Trang chủ' })).toBeInTheDocument();
   });
 });
 

@@ -1,42 +1,31 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthContext } from './AuthContext';
 import { login, logout, refreshAccessToken } from './authApi';
 
-const loading = { status: 'loading', session: null };
-
-function authReducer(state, action) {
-  switch (action.type) {
-    case 'restore':
-      return loading;
-    case 'resolve':
-      return {
-        status: action.session ? 'authenticated' : 'anonymous',
-        session: action.session,
-      };
-    default:
-      return state;
-  }
-}
+const REFRESH_LEAD_MS = 30_000;
 
 function createSession(accessToken) {
-  let expiresAt = null;
+  let claims = {};
   try {
-    // The browser reads exp only to schedule refresh. The API validates the JWT.
+    // The browser reads the claims only to schedule the refresh and to pick which links to show.
+    // The API validates the JWT and decides what the account may do.
     const payload = accessToken.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-    const { exp } = JSON.parse(atob(payload));
-    if (Number.isFinite(exp)) expiresAt = exp * 1000;
+    claims = JSON.parse(atob(payload)) ?? {};
   } catch {
-    // Treat an access token without an expiry as opaque.
+    // Treat an access token that is not a JWT as opaque.
   }
+  const expiresAt = Number.isFinite(claims.exp) ? claims.exp * 1000 : null;
 
   if (expiresAt !== null && expiresAt <= Date.now()) {
     throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng thử lại.');
   }
-  return { accessToken, expiresAt };
+  return { accessToken, expiresAt, userId: claims.sub ?? null, role: claims.role ?? null };
 }
 
 export function AuthProvider({ children }) {
-  const [{ status, session }, dispatch] = useReducer(authReducer, loading);
+  // undefined until the first refresh settles, then the session or null.
+  const [session, setSession] = useState(undefined);
+  const status = session === undefined ? 'loading' : session ? 'authenticated' : 'anonymous';
   const refreshInFlight = useRef(null);
   const signInInFlight = useRef(null);
   const signOutInFlight = useRef(null);
@@ -47,11 +36,11 @@ export function AuthProvider({ children }) {
     // A successful sign-in replaces the session that prompted the refresh.
     if (signInInFlight.current) return signInInFlight.current.catch(() => refreshSession());
 
-    dispatch({ type: 'restore' });
+    // The current session stays in place meanwhile: dropping it would unmount the page and any open form.
     refreshInFlight.current = refreshAccessToken()
       .then((accessToken) => createSession(accessToken))
       .catch(() => null)
-      .then((session) => dispatch({ type: 'resolve', session }))
+      .then(setSession)
       .finally(() => { refreshInFlight.current = null; });
     return refreshInFlight.current;
   }, []);
@@ -63,7 +52,7 @@ export function AuthProvider({ children }) {
       // Let the in-flight refresh settle its cookie before login can replace it.
       await refreshInFlight.current;
       const accessToken = await login(credentials);
-      dispatch({ type: 'resolve', session: createSession(accessToken) });
+      setSession(createSession(accessToken));
     })().finally(() => { signInInFlight.current = null; });
     signInInFlight.current = request;
     return request;
@@ -80,7 +69,7 @@ export function AuthProvider({ children }) {
       } catch {
         // Sign out locally even when the API cannot be reached.
       }
-      dispatch({ type: 'resolve', session: null });
+      setSession(null);
     })().finally(() => { signOutInFlight.current = null; });
     signOutInFlight.current = request;
     return request;
@@ -93,7 +82,9 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (session?.expiresAt == null) return;
 
-    const delay = Math.min(session.expiresAt - Date.now(), 2_147_483_647);
+    // Refresh a little early, so that requests made meanwhile still carry a valid token.
+    const remaining = session.expiresAt - Date.now();
+    const delay = Math.min(Math.max(remaining - REFRESH_LEAD_MS, remaining / 2), 2_147_483_647);
     const timer = setTimeout(refreshSession, delay);
     return () => clearTimeout(timer);
   }, [session, refreshSession]);
@@ -102,6 +93,8 @@ export function AuthProvider({ children }) {
     status,
     isAuthenticated: status === 'authenticated',
     accessToken: session?.accessToken ?? null,
+    userId: session?.userId ?? null,
+    role: session?.role ?? null,
     signIn,
     signOut,
   }), [status, session, signIn, signOut]);
