@@ -10,9 +10,30 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { formatCurrencyVND, formatDateVN, formatTimeVN, getDateKeyVN } from '@/lib/utils';
+import { cn, formatDateVN, formatTimeVN, getDateKeyVN } from '@/lib/utils';
 import { SearchAutocomplete } from './SearchAutocomplete';
 import { ShowtimeFilter } from './ShowtimeFilter';
+
+/** Opens the booking page of a showtime. The list mixes days and cinemas, so each button names both. */
+function ShowtimeButton({ showtime }) {
+  const soldOut = showtime.availableSeats <= 0;
+  const className = 'flex flex-col gap-0.5 rounded-lg border border-white/10 bg-[#0B0D14] px-3 py-2 text-xs text-slate-300';
+  const content = (
+    <>
+      <span className="font-mono font-medium tabular-nums">
+        <span className="font-semibold text-[#EEF0F5]">{formatTimeVN(showtime.startsAt)}</span>
+        {` · ${formatDateVN(showtime.startsAt)} · ${showtime.format}`}
+      </span>
+      <span className="text-slate-400">{showtime.cinemaName}{soldOut && ' · Hết vé'}</span>
+    </>
+  );
+  if (soldOut) return <span className={cn(className, 'opacity-60')}>{content}</span>;
+  return (
+    <Link to={`/booking/${showtime.id}`} className={cn(className, 'transition-colors hover:border-rose-500/60 hover:bg-[#1A1E28] hover:text-white')}>
+      {content}
+    </Link>
+  );
+}
 
 export function MoviesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -280,19 +301,7 @@ export function MoviesPage() {
                       {movieShowtimes.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {movieShowtimes.slice(0, 6).map((st) => (
-                            <Link
-                              key={st.id}
-                              to={`/booking/${st.id}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#0B0D14] px-3 py-1.5 font-mono text-xs font-medium text-slate-200 tabular-nums transition-colors hover:border-rose-500/60 hover:bg-[#1A1E28] hover:text-white"
-                            >
-                              <span className="font-semibold text-[#EEF0F5]">{formatTimeVN(st.startsAt)}</span>
-                              <span className="text-slate-600">•</span>
-                              <span>{st.format}</span>
-                              <span className="text-slate-600">•</span>
-                              <span className="text-slate-300">
-                                {formatCurrencyVND(st.basePriceVnd)}
-                              </span>
-                            </Link>
+                            <ShowtimeButton key={st.id} showtime={st} />
                           ))}
                         </div>
                       )}

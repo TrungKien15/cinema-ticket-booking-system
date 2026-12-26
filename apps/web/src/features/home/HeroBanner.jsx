@@ -238,12 +238,12 @@ export function HeroBanner({ featuredMovies = [] }) {
                       {current.rating}/10
                     </span>
                   )}
-                  <span className="tabular-nums">
-                    Giá vé từ{' '}
-                    <strong className="font-mono font-medium text-[#EEF0F5]">
-                      {formatCurrencyVND(current.basePrice)}
-                    </strong>
-                  </span>
+                  {current.minPriceVnd && (
+                    <span className="tabular-nums">
+                      Giá vé từ{' '}
+                      <strong className="font-mono font-medium text-[#EEF0F5]">{formatCurrencyVND(current.minPriceVnd)}</strong>
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center">

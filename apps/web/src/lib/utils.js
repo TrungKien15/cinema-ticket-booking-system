@@ -59,7 +59,7 @@ export function getDateKeyVN(date) {
 }
 
 /**
- * Return time slot ('morning' | 'afternoon' | 'evening') in Asia/Ho_Chi_Minh
+ * Return time slot ('morning' | 'afternoon' | 'evening' | 'late') in Asia/Ho_Chi_Minh, as the API splits the day
  */
 export function getTimeSlotVN(date) {
   const hourStr = new Intl.DateTimeFormat('en-US', {
@@ -70,6 +70,7 @@ export function getTimeSlotVN(date) {
   const hour = Number(hourStr);
 
   if (hour < 12) return 'morning';
-  if (hour < 18) return 'afternoon';
-  return 'evening';
+  if (hour < 17) return 'afternoon';
+  if (hour < 22) return 'evening';
+  return 'late';
 }
