@@ -67,7 +67,7 @@
     "director": "Denis Villeneuve",
     "cast": ["Timothée Chalamet", "Zendaya", "Rebecca Ferguson"],
     "synopsis": "Paul Atreides hợp lực cùng người Fremen trên hành trình báo thù những kẻ đã hủy diệt gia tộc mình tại hành tinh Arrakis.",
-    "posterUrl": "/posters/dune-2.jpg",
+    "posterUrl": "https://upload.wikimedia.org/wikipedia/en/5/52/Dune_Part_Two_poster.jpeg",
     "featured": false,
     "basePrice": 110000
   },
@@ -85,7 +85,7 @@
     "director": "Kelsey Mann",
     "cast": ["Amy Poehler", "Maya Hawke", "Phyllis Smith"],
     "synopsis": "Trung tâm điều khiển tâm trí của Riley đón nhận những cảm xúc mới phức tạp khi cô bước vào tuổi thiếu niên.",
-    "posterUrl": "/posters/inside-out-2.jpg",
+    "posterUrl": "https://upload.wikimedia.org/wikipedia/en/f/f7/Inside_Out_2_poster.jpg",
     "featured": false,
     "basePrice": 85000
   },

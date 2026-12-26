@@ -3,16 +3,16 @@ import { apiRequest, ApiError, USE_MOCK } from './client';
 import mockMovies from './__mocks__/movies.json';
 
 const SEEDED_POSTER_BY_SLUG = {
-  mai: '/posters/mai.jpg',
-  'dune-hanh-tinh-cat-phan-hai': '/posters/dune-2.jpg',
-  'nhung-manh-ghep-cam-xuc-2': '/posters/inside-out-2.jpg',
-  'dao-pho-va-piano': '/posters/dao-pho-piano.jpg',
+  mai: 'https://upload.wikimedia.org/wikipedia/en/3/36/Mai_2024_poster.jpg',
+  'dune-hanh-tinh-cat-phan-hai': 'https://upload.wikimedia.org/wikipedia/en/5/52/Dune_Part_Two_poster.jpeg',
+  'nhung-manh-ghep-cam-xuc-2': 'https://upload.wikimedia.org/wikipedia/en/f/f7/Inside_Out_2_poster.jpg',
+  'dao-pho-va-piano': 'https://upload.wikimedia.org/wikipedia/vi/2/29/%C3%81p_ph%C3%ADch_%C4%90%C3%A0o%2C_ph%E1%BB%9F_v%C3%A0_piano.jpg',
 };
 
 function resolvePosterUrl(movie) {
   const raw = movie.posterUrl ?? movie.poster_url ?? '';
   const seededPoster = SEEDED_POSTER_BY_SLUG[movie.slug];
-  if (!raw || raw.startsWith('https://placehold.co/') || (seededPoster && raw.endsWith('.svg'))) {
+  if (!raw || raw.startsWith('https://placehold.co/') || (seededPoster && raw.startsWith('/posters/'))) {
     return seededPoster || raw || '/posters/dia-dao.svg';
   }
   return raw;
