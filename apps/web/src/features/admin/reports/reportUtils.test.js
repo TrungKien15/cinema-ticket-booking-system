@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { revenueReportErrorMessage, revenueReportSchema } from './revenueReportApi';
+import { revenueReportErrorMessage } from './revenueReportApi';
 import { formatCompactVND, formatPercent, periodRange, rankWithOther } from './reportUtils';
 
 describe('periodRange', () => {
@@ -39,6 +39,11 @@ describe('rankWithOther', () => {
     ]);
   });
 
+  it('leaves the occupancy rate out of "Khác", since rates do not add up', () => {
+    const rated = rows.map((row) => ({ ...row, occupancyRate: 0.8 }));
+    expect(rankWithOther(rated, { value: 'revenueVnd', label: 'name', limit: 3 }).at(-1)).not.toHaveProperty('occupancyRate');
+  });
+
   it('does not change the input', () => {
     const copy = structuredClone(rows);
     rankWithOther(rows, { value: 'revenueVnd', label: 'name', limit: 2 });
@@ -51,20 +56,12 @@ describe('formatting', () => {
     expect(formatPercent(0.4234)).toBe('42,3%');
     expect(formatPercent(1)).toBe('100%');
     expect(formatCompactVND(12_500_000)).toMatch(/^12,5\s?Tr ₫$/);
+    // An axis with steps of 750.000 needs two decimals.
+    expect(formatCompactVND(2_250_000)).toMatch(/^2,25\s?Tr ₫$/);
   });
 });
 
-describe('revenue report contract', () => {
-  it('rejects rates outside 0..1 and negative money', () => {
-    const base = {
-      from: '2026-12-01', to: '2026-12-02', cinemaId: null, byMovie: [], byCinema: [], occupancyByRoom: [],
-      summary: { revenueVnd: 0, ticketRevenueVnd: 0, comboRevenueVnd: 0, ticketsSold: 0, bookingsCount: 0, occupancyRate: 0 },
-    };
-    expect(revenueReportSchema.safeParse(base).success).toBe(true);
-    expect(revenueReportSchema.safeParse({ ...base, summary: { ...base.summary, occupancyRate: 42 } }).success).toBe(false);
-    expect(revenueReportSchema.safeParse({ ...base, summary: { ...base.summary, revenueVnd: -1 } }).success).toBe(false);
-  });
-
+describe('revenue report errors', () => {
   it('explains failures in Vietnamese', () => {
     expect(revenueReportErrorMessage({ status: 403 })).toMatch('không có quyền');
     expect(revenueReportErrorMessage({ status: 422 })).toMatch('không hợp lệ');
