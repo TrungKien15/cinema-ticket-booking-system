@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { randomSlot, vietnamLocal } from './support/api.js';
+import { createOnSaleShowtime, createRoom, vietnamLocal } from './support/api.js';
 import { ACCOUNTS, runId } from './support/env.js';
+import { waitForEmail } from './support/mailpit.js';
 import { bookAndPay, signIn } from './support/ui.js';
 
 const MOVIE = 'Mai';
-const ROOM = 'Phòng Chiếu 01';
+const ROOM = `Phòng E2E ${runId()}`;
 
 /** "2026-12-30T14:35" → "14:35 30/12/2026", the way the admin table prints a start time. */
 function tableTime(local) {
@@ -25,7 +26,8 @@ test.describe.serial('showtime operations', () => {
   let bookingCode;
   const row = () => manager.getByRole('row').filter({ hasText: tableTime(startsLocal) }).filter({ hasText: ROOM });
 
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser, request }) => {
+    await createRoom(request, ROOM);
     manager = await (await browser.newContext()).newPage();
     customer = await (await browser.newContext()).newPage();
     staff = await (await browser.newContext()).newPage();
@@ -39,30 +41,23 @@ test.describe.serial('showtime operations', () => {
     await signIn(manager, ACCOUNTS.manager);
     await manager.goto('/admin/showtimes');
 
-    // Earlier runs leave showtimes behind, so retry on another random slot if the room is taken.
-    for (let attempt = 0; attempt < 5 && !showtimeId; attempt += 1) {
-      await manager.getByRole('button', { name: 'Tạo suất chiếu' }).click();
-      const dialog = manager.getByRole('dialog', { name: 'Tạo suất chiếu' });
-      const movieSelect = dialog.getByLabel('Phim', { exact: true });
-      await movieSelect.selectOption(await movieSelect.locator('option', { hasText: `${MOVIE} · ` }).getAttribute('value'));
-      const roomSelect = dialog.getByLabel('Phòng chiếu');
-      await roomSelect.selectOption(await roomSelect.locator('option', { hasText: `${ROOM} ·` }).getAttribute('value'));
-      startsLocal = vietnamLocal(randomSlot({ minDays: 10, maxDays: 40 }));
-      await dialog.getByLabel('Giờ bắt đầu (Việt Nam)').fill(startsLocal);
-      await dialog.getByLabel('Giá vé cơ bản (VNĐ)').fill('90000');
+    await manager.getByRole('button', { name: 'Tạo suất chiếu' }).click();
+    const dialog = manager.getByRole('dialog', { name: 'Tạo suất chiếu' });
+    const movieSelect = dialog.getByLabel('Phim', { exact: true });
+    await movieSelect.selectOption(await movieSelect.locator('option', { hasText: `${MOVIE} · ` }).getAttribute('value'));
+    const roomSelect = dialog.getByLabel('Phòng chiếu');
+    await roomSelect.selectOption(await roomSelect.locator('option', { hasText: `${ROOM} ·` }).getAttribute('value'));
+    // Tickets can be checked in, and the showtime started, from 60 minutes before the start time.
+    startsLocal = vietnamLocal(new Date(Date.now() + 45 * 60_000));
+    await dialog.getByLabel('Giờ bắt đầu (Việt Nam)').fill(startsLocal);
+    await dialog.getByLabel('Giá vé cơ bản (VNĐ)').fill('90000');
 
-      const created = manager.waitForResponse((response) =>
-        response.url().endsWith('/admin/showtimes') && response.request().method() === 'POST');
-      await dialog.getByRole('button', { name: 'Tạo và mở bán' }).click();
-      const response = await created;
-      if (response.ok()) {
-        showtimeId = (await response.json()).data.id;
-      } else {
-        expect(response.status(), await response.text()).toBe(409);
-        await dialog.getByRole('button', { name: 'Hủy' }).click();
-      }
-    }
-    expect(showtimeId, 'a free slot for the new showtime').toBeTruthy();
+    const created = manager.waitForResponse((response) =>
+      response.url().endsWith('/admin/showtimes') && response.request().method() === 'POST');
+    await dialog.getByRole('button', { name: 'Tạo và mở bán' }).click();
+    const response = await created;
+    expect(response.ok(), await response.text()).toBeTruthy();
+    showtimeId = (await response.json()).data.id;
     await expect(manager.getByText(`Đã tạo và mở bán suất chiếu ${MOVIE}.`)).toBeVisible();
     await expect(row()).toContainText('Đang mở bán');
   });
@@ -132,5 +127,31 @@ test.describe.serial('showtime operations', () => {
     await expect(cells.nth(2)).toHaveText(/^[1-9]/);
     await manager.getByLabel('Chỉ số').selectOption('occupancy');
     await expect(manager.getByRole('region', { name: 'Tỷ lệ lấp đầy theo phim' })).toBeVisible();
+  });
+
+  test('a ticket for a later day cannot be checked in yet, and is refunded when the cinema cancels the showtime', async ({ page, request }) => {
+    const { showtime, movie, room } = await createOnSaleShowtime(request);
+    const email = `cancelled.${runId()}@example.test`;
+    await page.goto(`/booking/${showtime.id}`);
+    const { bookingCode } = await bookAndPay(page, { contact: { name: 'Khách Bị Hủy Suất', email, phone: '0987654322' } });
+
+    await staff.goto('/staff/check-in');
+    await staff.getByRole('button', { name: 'Nhập mã' }).click();
+    await staff.getByLabel('Mã đặt chỗ').fill(bookingCode);
+    await staff.getByRole('button', { name: 'Soát vé' }).click();
+    await expect(staff.getByText(/^Chưa tới giờ soát vé/)).toBeVisible();
+
+    const startsLocal = vietnamLocal(new Date(showtime.startsAt));
+    await manager.goto(`/admin/showtimes?date=${startsLocal.slice(0, 10)}&status=all`);
+    const row = manager.getByRole('row').filter({ hasText: tableTime(startsLocal) }).filter({ hasText: room.name });
+    await row.getByRole('button', { name: `Hủy suất ${movie.title}` }).click();
+    await manager.getByRole('dialog', { name: 'Hủy suất chiếu' }).getByRole('button', { name: 'Xác nhận' }).click();
+    await expect(row).toContainText('Đã hủy');
+
+    const message = await waitForEmail(request, email, /Xác nhận hủy vé/, { containing: bookingCode });
+    expect(message.Text).toContain('100%');
+    expect(message.Text).toContain('Rạp hủy suất chiếu');
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Vé đã hủy' })).toBeVisible();
   });
 });
