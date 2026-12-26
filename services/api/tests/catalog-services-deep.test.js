@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const CINEMA_A = '11111111-1111-4111-8111-111111111101';
 const CINEMA_B = '11111111-1111-4111-8111-111111111102';
@@ -214,7 +214,10 @@ const moviesService = await import('../src/catalog/movies.service.js');
 const showtimesService = await import('../src/catalog/showtimes.service.js');
 
 describe('Catalog Services Deep Unit Tests (K2.5)', () => {
+  afterEach(() => vi.useRealTimers());
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T03:00:00Z') });
     state.cinemas = [
       { id: CINEMA_A, name: 'CinemaHub Q5', slug: 'cinemahub-q5', address: '227 NVC', city: 'TP. Hồ Chí Minh', phone: '028', is_active: true },
     ];
@@ -301,6 +304,10 @@ describe('Catalog Services Deep Unit Tests (K2.5)', () => {
     expect(searchRes).toHaveLength(1);
 
     expect((await moviesService.getMovieByIdOrSlug('mai')).id).toBe(MOVIE_1);
+    // The pricing rule wins over the base price of the showtime (20/12/2026 is a Sunday).
+    expect(listRes.items[0].minPriceVnd).toBe(95000);
+    state.pricingRules = [{ format: '2D', seat_type: 'standard', day_type: 'weekend', price_vnd: 88000, is_active: true }];
+    expect((await moviesService.getMovieByIdOrSlug('mai')).minPriceVnd).toBe(88000);
     await expect(moviesService.getMovieByIdOrSlug('missing-slug')).rejects.toMatchObject({ status: 404 });
 
     await expect(moviesService.createMovie({ title: 'Mai', slug: 'mai', durationMinutes: 120, releaseDate: '2026-12-01' }))
@@ -331,6 +338,7 @@ describe('Catalog Services Deep Unit Tests (K2.5)', () => {
       slot: 'evening',
     });
     expect(listed.items[0].availableSeats).toBe(1);
+    expect(listed.items[0].minPriceVnd).toBe(95000);
 
     const seats = await showtimesService.getShowtimeSeats(SHOWTIME_1, { holdToken: 'tok-1' });
     expect(seats.seats).toHaveLength(2);
@@ -370,6 +378,7 @@ describe('Catalog Services Deep Unit Tests (K2.5)', () => {
     });
     expect(createdSt.format).toBe('2D');
 
+    vi.setSystemTime('2026-12-22T19:00:00+07:00');
     const updatedSt = await showtimesService.updateShowtime(createdSt.id, { status: 'started', basePriceVnd: 120000 });
     expect(updatedSt.status).toBe('started');
     await expect(
@@ -380,6 +389,7 @@ describe('Catalog Services Deep Unit Tests (K2.5)', () => {
     ).rejects.toMatchObject({ status: 409, code: 'SHOWTIME_STARTED' });
 
     state.showtimes[0].status = 'on_sale';
+    vi.setSystemTime('2026-12-22T12:00:00+07:00');
     await expect(
       showtimesService.updateShowtime(createdSt.id, {
         startsAt: '2026-12-22T19:30:00+07:00',

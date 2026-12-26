@@ -15,10 +15,15 @@ export const showtimeLifecycle = {
   cancelled: [],
 };
 
+/** Tickets can be checked in, and the showtime started, from 60 minutes before the start time. */
+export const SHOWTIME_OPENS_BEFORE_MS = 60 * 60 * 1000;
+export const showtimeOpensAt = (startsAt) => new Date(new Date(startsAt).getTime() - SHOWTIME_OPENS_BEFORE_MS);
+
 export const scheduledShowtimeSchema = z.object({
   id: z.uuid(), movieId: z.uuid(), movieTitle: z.string(), cinemaId: z.uuid(), cinemaName: z.string(),
   roomId: z.uuid(), roomName: z.string(), format: z.enum(['2D', '3D', 'IMAX']),
   startsAt: z.iso.datetime(), endsAt: z.iso.datetime(), basePriceVnd: z.number().int().positive(),
+  minPriceVnd: z.number().int().positive().nullish(),
   status: z.enum(['on_sale', 'started', 'completed', 'cancelled']),
 });
 

@@ -1,27 +1,15 @@
 import { db } from '../config/db.js';
-import { showtimeLifecycle } from '@cinema/shared';
+import { showtimeLifecycle, showtimeOpensAt } from '@cinema/shared';
 import { AppError } from '../utils/errors.js';
+import { cancelBookingsOfShowtime } from '../bookings/booking-cancel.service.js';
+import { getLowestPrices, loadPricingRules, seatPriceVnd } from './pricing.js';
 import { buildPaginationMeta, isUuid } from './seat-layout.js';
-
-const SEAT_MULTIPLIERS = {
-  standard: 1,
-  vip: 1.25,
-  couple: 2.1,
-};
-
-function getDayTypeVN(date) {
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    weekday: 'short',
-  }).format(new Date(date));
-  return weekday === 'Sat' || weekday === 'Sun' ? 'weekend' : 'weekday';
-}
 
 function toIsoString(value) {
   return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }
 
-function mapShowtimeRow(row, totalSeats = 0, occupiedSeats = 0) {
+function mapShowtimeRow(row, totalSeats = 0, occupiedSeats = 0, minPriceVnd = null) {
   return {
     id: row.id,
     movieId: row.movie_id,
@@ -38,6 +26,7 @@ function mapShowtimeRow(row, totalSeats = 0, occupiedSeats = 0) {
     startsAt: toIsoString(row.starts_at),
     endsAt: toIsoString(row.ends_at),
     basePriceVnd: row.base_price_vnd,
+    minPriceVnd,
     status: row.status,
     totalSeats,
     availableSeats: Math.max(0, totalSeats - occupiedSeats),
@@ -147,11 +136,13 @@ export async function listShowtimes({
     );
 
   const { totalByRoom, occupiedByShowtime } = await getSeatStatsForShowtimes(rows);
+  const lowestPrices = await getLowestPrices(rows);
   const items = rows.map((row) =>
     mapShowtimeRow(
       row,
       totalByRoom.get(row.room_id) ?? 0,
-      occupiedByShowtime.get(row.id) ?? 0
+      occupiedByShowtime.get(row.id) ?? 0,
+      lowestPrices.get(row.id)
     )
   );
 
@@ -195,18 +186,19 @@ export async function getShowtimeById(showtimeId) {
   }
 
   const { totalByRoom, occupiedByShowtime } = await getSeatStatsForShowtimes([row]);
+  const lowestPrices = await getLowestPrices([row]);
   return mapShowtimeRow(
     row,
     totalByRoom.get(row.room_id) ?? 0,
-    occupiedByShowtime.get(row.id) ?? 0
+    occupiedByShowtime.get(row.id) ?? 0,
+    lowestPrices.get(row.id)
   );
 }
 
 export async function getShowtimeSeats(showtimeId, { holdToken } = {}) {
   const showtime = await getShowtimeById(showtimeId);
-  const dayType = getDayTypeVN(showtime.startsAt);
 
-  const [roomSeats, activeBookingSeats, pricingRows] = await Promise.all([
+  const [roomSeats, activeBookingSeats, pricingRules] = await Promise.all([
     db('seats')
       .where({ room_id: showtime.roomId, is_active: true })
       .orderBy([
@@ -223,12 +215,10 @@ export async function getShowtimeSeats(showtimeId, { holdToken } = {}) {
         });
       })
       .select('bs.seat_id', 'bs.status', 'b.booking_code', 'b.hold_token'),
-    db('pricing_rules')
-      .where({ format: showtime.format, day_type: dayType, is_active: true })
-      .select('seat_type', 'price_vnd'),
+    loadPricingRules(showtime.format),
   ]);
 
-  const priceBySeatType = new Map(pricingRows.map((p) => [p.seat_type, p.price_vnd]));
+  const pricedShowtime = { format: showtime.format, starts_at: showtime.startsAt, base_price_vnd: showtime.basePriceVnd };
   const occupiedBySeatId = new Map(activeBookingSeats.map((s) => [s.seat_id, s]));
 
   const seats = roomSeats.map((seat) => {
@@ -237,9 +227,6 @@ export async function getShowtimeSeats(showtimeId, { holdToken } = {}) {
     const isHeldByMe = Boolean(
       holdToken && occupied && (occupied.hold_token === holdToken || occupied.booking_code === holdToken)
     );
-    const fallbackPrice =
-      Math.round((showtime.basePriceVnd * (SEAT_MULTIPLIERS[seat.seat_type] ?? 1)) / 5000) * 5000;
-    const priceVnd = priceBySeatType.get(seat.seat_type) ?? fallbackPrice;
 
     return {
       id: seat.id,
@@ -249,7 +236,7 @@ export async function getShowtimeSeats(showtimeId, { holdToken } = {}) {
       seatType: seat.seat_type,
       status,
       isHeldByMe,
-      priceVnd,
+      priceVnd: seatPriceVnd(pricingRules, pricedShowtime, seat.seat_type),
     };
   });
 
@@ -266,6 +253,12 @@ export async function getShowtimeCinemaId(showtimeId) {
   if (!isUuid(showtimeId)) return null;
   const row = await db('showtimes').where({ id: showtimeId }).first('cinema_id');
   return row?.cinema_id ?? null;
+}
+
+function assertFutureStart(startsAt) {
+  if (startsAt.getTime() <= Date.now()) {
+    throw new AppError(422, 'SHOWTIME_IN_PAST', 'Giờ bắt đầu phải ở tương lai.');
+  }
 }
 
 export async function createShowtime(data) {
@@ -290,6 +283,7 @@ export async function createShowtime(data) {
     }
 
     const startsAt = new Date(data.startsAt);
+    assertFutureStart(startsAt);
     const endsAt = data.endsAt
       ? new Date(data.endsAt)
       : new Date(startsAt.getTime() + movie.duration_minutes * 60_000);
@@ -346,6 +340,10 @@ export async function updateShowtime(showtimeId, data) {
     }
 
     const nextStartsAt = data.startsAt ? new Date(data.startsAt) : new Date(existing.starts_at);
+    if (data.startsAt !== undefined) assertFutureStart(nextStartsAt);
+    if (data.status === 'started' && existing.status !== 'started' && showtimeOpensAt(nextStartsAt) > new Date()) {
+      throw new AppError(409, 'SHOWTIME_TOO_EARLY', 'Chỉ bắt đầu được suất chiếu trong vòng 60 phút trước giờ chiếu.');
+    }
     const nextEndsAt = data.endsAt ? new Date(data.endsAt) : new Date(existing.ends_at);
     if (nextEndsAt <= nextStartsAt) {
       throw new AppError(422, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu');
@@ -369,5 +367,7 @@ export async function updateShowtime(showtimeId, data) {
     if (data.status !== undefined) updates.status = data.status;
     await trx('showtimes').where({ id: showtimeId }).update(updates);
   });
+  // Refunding every ticket can take a while, so the manager does not wait for it.
+  if (data.status === 'cancelled') void cancelBookingsOfShowtime(showtimeId);
   return getShowtimeById(showtimeId);
 }
