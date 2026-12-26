@@ -63,7 +63,7 @@ export function AdminRevenuePage() {
   const valid = revenueReportQuerySchema.safeParse(query);
 
   const report = useQuery({
-    queryKey: ['admin-revenue-report', accessToken, query],
+    queryKey: ['admin-revenue-report', user.id, query],
     queryFn: ({ signal }) => readRevenueReport(valid.data, accessToken, signal),
     enabled: valid.success,
     retry: false, gcTime: 0,

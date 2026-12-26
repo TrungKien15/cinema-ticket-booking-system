@@ -1,22 +1,15 @@
 import { loginSchema } from '@cinema/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useAuth } from './AuthContext';
 import { AuthCard, AuthError, AuthField, authLinkClass } from './AuthForm';
-
-// Only same-app paths that pages set on purpose; never an external URL.
-const RETURN_PATHS = new Set(['/admin', '/staff/check-in', '/staff/showtimes', '/account', '/account/bookings']);
-function returnPath(state) {
-  if (RETURN_PATHS.has(state?.returnTo)) return state.returnTo;
-  return state?.returnToAdmin ? '/admin' : '/';
-}
+import { pathAfterSignIn } from './workspace';
 
 export function LoginPage() {
-  const navigate = useNavigate();
   const { state } = useLocation();
-  const { signIn } = useAuth();
+  const { isAuthenticated, role, signIn } = useAuth();
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(loginSchema),
   });
@@ -24,11 +17,12 @@ export function LoginPage() {
   async function submit(values) {
     try {
       await signIn(values);
-      navigate(returnPath(state), { replace: true });
     } catch (error) {
       setError('root', { message: error.message });
     }
   }
+
+  if (isAuthenticated) return <Navigate to={pathAfterSignIn(state?.returnTo, role)} replace />;
 
   return (
     <AuthCard title="Đăng nhập" description="Đăng nhập bằng email đã đăng ký với Cinema Booking.">

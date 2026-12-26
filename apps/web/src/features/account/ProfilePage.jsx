@@ -71,12 +71,12 @@ function ProfileForm({ profile, onSave, onClose }) {
   );
 }
 
-function Profile({ accessToken }) {
+function Profile({ accessToken, userId }) {
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   const profile = useQuery({
-    queryKey: ['profile', accessToken],
+    queryKey: ['profile', userId],
     queryFn: ({ signal }) => readProfile(accessToken, signal),
     gcTime: 0, retry: false,
   });
@@ -155,12 +155,12 @@ function PasswordForm({ accessToken, endSession }) {
 }
 
 export function ProfilePage() {
-  const { accessToken, endSession } = useOutletContext();
+  const { accessToken, userId, endSession } = useOutletContext();
   return (
     <div className="space-y-6">
       <Card className="space-y-5 p-5 sm:p-7">
         <h2 className="text-lg font-semibold">Thông tin cá nhân</h2>
-        <Profile accessToken={accessToken} />
+        <Profile accessToken={accessToken} userId={userId} />
       </Card>
       <Card className="space-y-5 p-5 sm:p-7">
         <div className="space-y-1">

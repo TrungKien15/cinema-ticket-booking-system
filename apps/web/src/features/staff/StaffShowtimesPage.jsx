@@ -37,7 +37,7 @@ export function StaffShowtimesPage() {
   const { page, date, cinemaId } = params;
 
   const showtimes = useQuery({
-    queryKey: ['staff-showtimes', accessToken, params], retry: false, gcTime: 0, staleTime: 0,
+    queryKey: ['staff-showtimes', user.id, params], retry: false, gcTime: 0, staleTime: 0,
     queryFn: ({ signal }) => readStaffShowtimes(params, accessToken, signal),
   });
   const cinemas = useQuery({

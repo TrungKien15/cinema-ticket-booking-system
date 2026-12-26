@@ -31,8 +31,8 @@ export function AdminOverview() {
 }
 
 /** Puts a saved cinema into the portal context in place: refetching it would replace the page with a loading state. */
-function putCinema(client, accessToken, cinema) {
-  client.setQueryData(['admin-context', accessToken], (context) => context && {
+function putCinema(client, cinema) {
+  client.setQueriesData({ queryKey: ['admin-context'] }, (context) => context && {
     ...context,
     cinemas: [...context.cinemas.filter((item) => item.id !== cinema.id), cinema].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
   });
@@ -49,8 +49,8 @@ function EditCinema({ cinemaId, accessToken, cinemas, onSaved }) {
 
   async function save(values) {
     const cinema = await saveCinema(values, accessToken, cinemaId);
-    putCinema(client, accessToken, cinema);
-    client.setQueryData(['admin-cinema', accessToken, cinemaId], cinema);
+    putCinema(client, cinema);
+    client.setQueryData(['admin-cinema', cinemaId], cinema);
     setEditing(false);
     onSaved(cinema);
   }
@@ -77,7 +77,7 @@ export function AdminCinemas() {
 
   async function save(values) {
     const cinema = await saveCinema(values, accessToken);
-    putCinema(client, accessToken, cinema);
+    putCinema(client, cinema);
     setCreating(false);
     setNotice(`Đã thêm cụm rạp ${cinema.name}.`);
   }
@@ -112,7 +112,7 @@ export function AdminCinema() {
   const [notice, setNotice] = useState('');
   const inScope = cinemas.some((cinema) => cinema.id === cinemaId);
   const result = useQuery({
-    queryKey: ['admin-cinema', accessToken, cinemaId],
+    queryKey: ['admin-cinema', cinemaId],
     queryFn: ({ signal }) => readAdminCinema(cinemaId, accessToken, signal),
     enabled: inScope, retry: false, gcTime: 0,
   });

@@ -35,7 +35,7 @@ export function RoomSeatsPage() {
   const { user, cinemas, accessToken } = useOutletContext();
   const { roomId } = useParams();
   const client = useQueryClient();
-  const key = ['admin-room-seats', accessToken, roomId];
+  const key = ['admin-room-seats', user.id, roomId];
   const result = useQuery({
     queryKey: key, retry: false, gcTime: 0,
     queryFn: ({ signal }) => readRoomSeats(roomId, signal),
