@@ -3,16 +3,17 @@ import { apiRequest, ApiError, USE_MOCK } from './client';
 import mockMovies from './__mocks__/movies.json';
 
 const SEEDED_POSTER_BY_SLUG = {
-  mai: '/posters/mai.svg',
-  'dune-hanh-tinh-cat-phan-hai': '/posters/dune-2.svg',
-  'nhung-manh-ghep-cam-xuc-2': '/posters/inside-out-2.svg',
-  'dao-pho-va-piano': '/posters/dao-pho-piano.svg',
+  mai: '/posters/mai.jpg',
+  'dune-hanh-tinh-cat-phan-hai': '/posters/dune-2.jpg',
+  'nhung-manh-ghep-cam-xuc-2': '/posters/inside-out-2.jpg',
+  'dao-pho-va-piano': '/posters/dao-pho-piano.jpg',
 };
 
 function resolvePosterUrl(movie) {
   const raw = movie.posterUrl ?? movie.poster_url ?? '';
-  if (!raw || raw.startsWith('https://placehold.co/')) {
-    return SEEDED_POSTER_BY_SLUG[movie.slug] || raw || '/posters/dia-dao.svg';
+  const seededPoster = SEEDED_POSTER_BY_SLUG[movie.slug];
+  if (!raw || raw.startsWith('https://placehold.co/') || (seededPoster && raw.endsWith('.svg'))) {
+    return seededPoster || raw || '/posters/dia-dao.svg';
   }
   return raw;
 }
