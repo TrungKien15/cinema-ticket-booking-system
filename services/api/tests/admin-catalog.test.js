@@ -36,7 +36,7 @@ describe('Admin catalog boundary', () => {
     expect(response.status).toBe(422);
     expect(listAdminCatalog).not.toHaveBeenCalled();
   });
-  it.each(['movies', 'pricing', 'combos'])('forbids manager writes to %s', async (resource) => {
+  it.each(['movies', 'rooms', 'pricing', 'combos'])('forbids manager writes to %s', async (resource) => {
     vi.mocked(getUserProfile).mockResolvedValue({ ...user, role: 'manager' });
     expect((await request(app).post(`/api/v1/admin/${resource}`).auth(token, { type: 'bearer' }).send({})).status).toBe(403);
     expect(saveAdminCatalog).not.toHaveBeenCalled();
@@ -46,12 +46,10 @@ describe('Admin catalog boundary', () => {
       .send({ name: '2D', format: '2D', seatType: 'standard', dayType: 'weekday', priceVnd: -1, isActive: true });
     expect(response.status).toBe(422);
   });
-  it('lets a manager create a room through the scoped service', async () => {
-    const manager = { ...user, role: 'manager' };
-    vi.mocked(getUserProfile).mockResolvedValue(manager);
+  it('lets an admin create a room', async () => {
     const data = { cinemaId: user.cinemaId, name: 'Phòng 3', format: '2D', totalRows: 4, totalCols: 5, isActive: true };
     expect((await request(app).post('/api/v1/admin/rooms').auth(token, { type: 'bearer' }).send(data)).status).toBe(201);
-    expect(saveAdminCatalog).toHaveBeenCalledWith('rooms', manager, undefined, data);
+    expect(saveAdminCatalog).toHaveBeenCalledWith('rooms', user, undefined, data);
   });
 
   it('lets an admin create/update combos and assign movie genres', async () => {
