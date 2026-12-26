@@ -14,7 +14,7 @@ function tableTime(local) {
 }
 
 // §2.2 flow 5 — the manager schedules a showtime in a room and opens sale, a customer books,
-// staff checks the ticket in, then the manager moves the showtime to started and completed.
+// staff finds the guest in the attendee list and checks the ticket in, then the manager moves the showtime to started and completed.
 // The steps share one showtime, so they run in order and stop at the first real failure.
 test.describe.serial('showtime operations', () => {
   let manager;
@@ -74,8 +74,18 @@ test.describe.serial('showtime operations', () => {
     }));
   });
 
-  test('staff checks the ticket in by booking code', async () => {
+  test('staff finds the guest in the attendee list of the showtime', async () => {
     await signIn(staff, ACCOUNTS.staff);
+    await staff.goto(`/staff/showtimes?date=${startsLocal.slice(0, 10)}`);
+    await staff.getByRole('link', { name: `Xem khán giả ${MOVIE} ${startsLocal.slice(11)} ${ROOM}` }).click();
+    await expect(staff.getByRole('heading', { name: MOVIE })).toBeVisible();
+    await staff.getByLabel('Tìm kiếm').fill(bookingCode);
+    const guest = staff.getByRole('row').filter({ hasText: bookingCode });
+    await expect(guest).toContainText('Khách Suất Chiếu');
+    await expect(guest).toContainText('Chưa soát');
+  });
+
+  test('staff checks the ticket in by booking code', async () => {
     await staff.goto('/staff/check-in');
     await staff.getByRole('button', { name: 'Nhập mã' }).click();
     await staff.getByLabel('Mã đặt chỗ').fill(bookingCode);
@@ -88,6 +98,9 @@ test.describe.serial('showtime operations', () => {
     await staff.getByLabel('Mã đặt chỗ').fill(bookingCode);
     await staff.getByRole('button', { name: 'Soát vé' }).click();
     await expect(result.getByText('Vé này đã được soát trước đó.')).toBeVisible();
+
+    await staff.goto(`/staff/showtimes/${showtimeId}`);
+    await expect(staff.getByRole('row').filter({ hasText: bookingCode })).toContainText('Đã soát');
   });
 
   test('manager starts the showtime', async () => {
@@ -106,5 +119,18 @@ test.describe.serial('showtime operations', () => {
 
     await customer.goto(`/booking/${showtimeId}`);
     await expect(customer.getByRole('button', { name: /, trống$/ })).toHaveCount(0);
+  });
+
+  test('manager sees the sale in the report by day', async () => {
+    await manager.goto('/admin/reports');
+    const byDay = manager.getByRole('region', { name: 'Doanh thu theo ngày' });
+    await byDay.getByRole('button', { name: 'Xem dạng bảng' }).click();
+    await expect(byDay.getByRole('row')).toHaveCount(8); // the header and 7 days
+    const today = tableTime(vietnamLocal(new Date())).split(' ')[1];
+    const cells = byDay.getByRole('row').filter({ hasText: today }).getByRole('cell');
+    await expect(cells.nth(1)).toHaveText(/^[1-9][\d.]*\s₫$/);
+    await expect(cells.nth(2)).toHaveText(/^[1-9]/);
+    await manager.getByLabel('Chỉ số').selectOption('occupancy');
+    await expect(manager.getByRole('region', { name: 'Tỷ lệ lấp đầy theo phim' })).toBeVisible();
   });
 });

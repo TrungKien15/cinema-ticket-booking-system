@@ -1,11 +1,18 @@
 import { expect } from '@playwright/test';
 import { ACCOUNTS, API_URL, SEED_PASSWORD } from './env.js';
 
-/** Signs in through the API and returns a bearer token (for test data setup only). */
+const tokens = new Map();
+
+/**
+ * Signs in through the API and returns a bearer token (for test data setup only). Tokens are
+ * reused, since the API allows 20 sign-in, registration and password requests per minute.
+ */
 export async function apiLogin(request, email) {
+  if (tokens.has(email)) return tokens.get(email);
   const response = await request.post(`${API_URL}/auth/login`, { data: { email, password: SEED_PASSWORD } });
   expect(response.ok(), `login ${email}: ${response.status()}`).toBeTruthy();
-  return (await response.json()).data.accessToken;
+  tokens.set(email, (await response.json()).data.accessToken);
+  return tokens.get(email);
 }
 
 async function apiGet(request, path, token) {
