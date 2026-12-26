@@ -1,10 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useOutletContext } from 'react-router';
+import { Pencil } from 'lucide-react';
 import { z } from 'zod';
-import { changePasswordSchema } from '@cinema/shared';
-import { changePassword, changePasswordErrorMessage, readProfile } from '@/api/accountApi';
+import { changePasswordSchema, registerSchema } from '@cinema/shared';
+import {
+  changePassword, changePasswordErrorMessage, readProfile, updateProfile, updateProfileErrorMessage,
+} from '@/api/accountApi';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,6 +23,15 @@ const passwordFormSchema = changePasswordSchema
     path: ['confirmPassword'], message: 'Mật khẩu nhập lại không khớp',
   });
 
+// Same rules as registration, except that an empty phone number removes it.
+const profileFormSchema = z.object({
+  fullName: registerSchema.shape.fullName,
+  phoneNumber: z.string().trim().refine(
+    (value) => value === '' || registerSchema.shape.phoneNumber.safeParse(value).success,
+    'Số điện thoại không hợp lệ'
+  ),
+});
+
 function ProfileField({ label, children }) {
   return (
     <div className="min-w-0 space-y-1">
@@ -28,7 +41,40 @@ function ProfileField({ label, children }) {
   );
 }
 
+function ProfileForm({ profile, onSave, onClose }) {
+  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
+    resolver: zodResolver(profileFormSchema),
+    defaultValues: { fullName: profile.fullName, phoneNumber: profile.phoneNumber ?? '' },
+  });
+
+  async function submit({ fullName, phoneNumber }) {
+    try {
+      await onSave({ fullName, phoneNumber: phoneNumber || null });
+    } catch (error) {
+      setError('root', { message: updateProfileErrorMessage(error) });
+    }
+  }
+
+  return (
+    <form noValidate aria-label="Sửa hồ sơ" onSubmit={handleSubmit(submit)} className="max-w-md space-y-4">
+      <AuthField label="Họ và tên" autoComplete="name" required autoFocus
+        field={register('fullName')} error={errors.fullName?.message} />
+      <AuthField label="Số điện thoại" type="tel" autoComplete="tel" hint="Để trống nếu không muốn lưu số điện thoại."
+        field={register('phoneNumber')} error={errors.phoneNumber?.message} />
+      <p className="text-sm text-slate-400">Email <span className="font-medium text-slate-200">{profile.email}</span> không thể thay đổi.</p>
+      <AuthError message={errors.root?.message} />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button type="submit" className="h-11" disabled={isSubmitting}>{isSubmitting ? 'Đang lưu…' : 'Lưu thay đổi'}</Button>
+        <Button variant="outline" className="h-11" disabled={isSubmitting} onClick={onClose}>Hủy</Button>
+      </div>
+    </form>
+  );
+}
+
 function Profile({ accessToken }) {
+  const client = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   const profile = useQuery({
     queryKey: ['profile', accessToken],
     queryFn: ({ signal }) => readProfile(accessToken, signal),
@@ -45,16 +91,34 @@ function Profile({ accessToken }) {
     );
   }
 
+  async function save(values) {
+    await updateProfile(values, accessToken);
+    // The checkout form fills itself in once, from its own cached copy of the profile. Marking that copy
+    // stale is not enough: the form would take the old values before the new ones arrive.
+    client.removeQueries({ queryKey: ['auth-me'] });
+    await profile.refetch();
+    setEditing(false);
+    setSaved(true);
+  }
+
+  if (editing) return <ProfileForm profile={profile.data} onSave={save} onClose={() => setEditing(false)} />;
+
   const { fullName, email, phoneNumber, emailVerifiedAt } = profile.data;
   return (
-    <dl className="grid gap-5 sm:grid-cols-2">
-      <ProfileField label="Họ và tên">{fullName}</ProfileField>
-      <ProfileField label="Số điện thoại">{phoneNumber || 'Chưa cập nhật'}</ProfileField>
-      <ProfileField label="Email">
-        <span className="mr-2">{email}</span>
-        <Badge variant={emailVerifiedAt ? 'success' : 'accent'}>{emailVerifiedAt ? 'Đã xác thực' : 'Chưa xác thực'}</Badge>
-      </ProfileField>
-    </dl>
+    <div className="space-y-5">
+      {saved && <p role="status" className="text-sm text-emerald-300">Đã lưu hồ sơ.</p>}
+      <dl className="grid gap-5 sm:grid-cols-2">
+        <ProfileField label="Họ và tên">{fullName}</ProfileField>
+        <ProfileField label="Số điện thoại">{phoneNumber || 'Chưa cập nhật'}</ProfileField>
+        <ProfileField label="Email">
+          <span className="mr-2">{email}</span>
+          <Badge variant={emailVerifiedAt ? 'success' : 'accent'}>{emailVerifiedAt ? 'Đã xác thực' : 'Chưa xác thực'}</Badge>
+        </ProfileField>
+      </dl>
+      <Button variant="outline" onClick={() => { setSaved(false); setEditing(true); }}>
+        <Pencil className="size-4" aria-hidden="true" />Sửa hồ sơ
+      </Button>
+    </div>
   );
 }
 

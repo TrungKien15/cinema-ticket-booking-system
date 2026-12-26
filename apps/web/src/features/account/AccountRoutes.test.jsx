@@ -1,7 +1,10 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { router } from '@/routes';
+import { ProfilePage } from './ProfilePage';
 
 const id = (n) => `10000000-0000-4000-8000-00000000000${n}`;
 const user = {
@@ -68,6 +71,78 @@ describe('Account pages', () => {
     expect(await screen.findByText('Trần Khách Hàng')).toBeInTheDocument();
     expect(screen.getByText('khach@example.test')).toBeInTheDocument();
     expect(screen.getByText('Chưa cập nhật')).toBeInTheDocument();
+  });
+
+  async function openProfileForm() {
+    const main = await openPage('/account');
+    fireEvent.click(await main.findByRole('button', { name: 'Sửa hồ sơ' }));
+    return { main, form: within(main.getByRole('form', { name: 'Sửa hồ sơ' })) };
+  }
+  const fill = (form, label, value) => fireEvent.change(form.getByLabelText(label), { target: { value } });
+  const updates = () => callsTo('/auth/me').filter(([, options]) => options.method === 'PATCH');
+
+  it('saves the name and phone number, then shows the stored profile', async () => {
+    const { main, form } = await openProfileForm();
+    expect(form.getByLabelText('Họ và tên')).toHaveValue('Trần Khách Hàng');
+    api.mockImplementation(async () => ok({ user: { ...user, fullName: 'Trần Minh', phoneNumber: '0912345678' } }));
+    fill(form, 'Họ và tên', ' Trần Minh ');
+    fill(form, 'Số điện thoại', '0912345678');
+    fireEvent.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(await main.findByText('Đã lưu hồ sơ.')).toBeInTheDocument();
+    expect(main.getByText('Trần Minh')).toBeInTheDocument();
+    expect(main.getByText('0912345678')).toBeInTheDocument();
+    expect(updates()).toHaveLength(1);
+    expect(JSON.parse(updates()[0][1].body)).toEqual({ fullName: 'Trần Minh', phoneNumber: '0912345678' });
+    expect(updates()[0][1].headers.Authorization).toBe('Bearer customer-session');
+  });
+
+  it('drops the copy of the profile that fills in the checkout form', async () => {
+    const client = new QueryClient();
+    client.setQueryData(['auth-me', 'customer-session'], user);
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter><Routes>
+          <Route element={<Outlet context={{ accessToken: 'customer-session', endSession: vi.fn() }} />}>
+            <Route path="/" element={<ProfilePage />} />
+          </Route>
+        </Routes></MemoryRouter>
+      </QueryClientProvider>
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sửa hồ sơ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await screen.findByText('Đã lưu hồ sơ.');
+    expect(client.getQueryData(['auth-me', 'customer-session'])).toBeUndefined();
+  });
+
+  it('removes the phone number when the field is emptied', async () => {
+    api.mockImplementation(async () => ok({ user: { ...user, phoneNumber: '0912345678' } }));
+    const { main, form } = await openProfileForm();
+    fill(form, 'Số điện thoại', ' ');
+    fireEvent.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
+    await main.findByText('Đã lưu hồ sơ.');
+    expect(JSON.parse(updates()[0][1].body)).toEqual({ fullName: 'Trần Khách Hàng', phoneNumber: null });
+  });
+
+  it('checks the profile before calling the API and discards edits on cancel', async () => {
+    const { main, form } = await openProfileForm();
+    fill(form, 'Họ và tên', 'A');
+    fill(form, 'Số điện thoại', '123');
+    fireEvent.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await form.findByText('Họ tên phải có ít nhất 2 ký tự')).toBeInTheDocument();
+    expect(form.getByText('Số điện thoại không hợp lệ')).toBeInTheDocument();
+    fireEvent.click(form.getByRole('button', { name: 'Hủy' }));
+    expect(main.getByText('Trần Khách Hàng')).toBeInTheDocument();
+    expect(updates()).toHaveLength(0);
+  });
+
+  it('keeps the form and the edits when saving fails', async () => {
+    const { form } = await openProfileForm();
+    api.mockImplementation(async () => reply(500, { success: false }));
+    fill(form, 'Họ và tên', 'Trần Minh');
+    fireEvent.click(form.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(await form.findByRole('alert')).toHaveTextContent('Chưa thể lưu hồ sơ. Vui lòng thử lại.');
+    expect(form.getByLabelText('Họ và tên')).toHaveValue('Trần Minh');
   });
 
   it('checks a new password before calling the API', async () => {
