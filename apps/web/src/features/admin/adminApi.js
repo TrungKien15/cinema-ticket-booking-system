@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SEAT_TYPES_LIST, adminContextSchema, managedCinemaSchema } from '@cinema/shared';
+import { SEAT_TYPES_LIST, adminContextSchema, adminGenreSchema, managedCinemaSchema } from '@cinema/shared';
 import { apiRequest } from '@/api/client';
 
 export async function readAdminContext(accessToken, signal) {
@@ -21,6 +21,11 @@ const genresSchema = z.array(z.object({ id: z.uuid(), name: z.string() }));
 export async function readGenres(signal) {
   const result = await apiRequest('/genres', { signal });
   return genresSchema.parse(result?.success === true ? result.data : null);
+}
+
+export async function createGenre(values, accessToken) {
+  const result = await apiRequest('/admin/genres', { method: 'POST', accessToken, body: values });
+  return adminGenreSchema.parse(result?.success === true ? result.data : null);
 }
 
 const cinemaDetailSchema = managedCinemaSchema.extend({ phone: z.string().nullish() });

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { Building2, CalendarDays, ChartColumn, Film, LayoutDashboard, LogOut, Popcorn, ScanLine, Ticket } from 'lucide-react';
+import { Building2, CalendarDays, ChartColumn, Film, LayoutDashboard, LogOut, Popcorn, ScanLine, Tags, Ticket, Users } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -47,6 +47,7 @@ export function AdminLayout() {
   const links = [
     { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
     { to: '/admin/cinemas', label: manager ? 'Rạp của tôi' : 'Cụm rạp', icon: Building2 },
+    ...(manager ? [] : [{ to: '/admin/genres', label: 'Thể loại', icon: Tags }]),
     { to: '/admin/catalog/movies', label: 'Phim', icon: Film },
     { to: '/admin/catalog/rooms', label: 'Phòng chiếu', icon: Building2 },
     { to: '/admin/catalog/pricing', label: 'Bảng giá vé', icon: LayoutDashboard },
@@ -54,6 +55,7 @@ export function AdminLayout() {
     ...(manager ? [] : [{ to: '/admin/catalog/combos', label: 'Combo bắp nước', icon: Popcorn }]),
     { to: '/admin/showtimes', label: 'Suất chiếu', icon: CalendarDays },
     { to: '/admin/bookings', label: 'Đặt chỗ', icon: Ticket },
+    ...(manager ? [] : [{ to: '/admin/users', label: 'Người dùng', icon: Users }]),
     { to: '/admin/reports', label: 'Doanh thu', icon: ChartColumn },
     { to: '/staff/check-in', label: 'Soát vé', icon: ScanLine },
   ];
