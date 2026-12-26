@@ -5,11 +5,12 @@ in Chromium against the real APIs, database and Mailpit, so they run on the Dock
 
 | Spec | Flow |
 | --- | --- |
-| `01-system-setup.spec.js` | Admin: cinema → room and seat map → movie and genres → pricing → combos → showtime that customers can see |
-| `02-registration.spec.js` | Register → verify the email from Mailpit → sign in → profile and booking history |
+| `01-system-setup.spec.js` | Admin: cinema → room and seat map → genre and movie → pricing → combos → showtime that customers can see |
+| `02-registration.spec.js` | Register → verify the email from Mailpit → sign in → profile and booking history → reset a forgotten password |
 | `03-customer-booking.spec.js` | Signed-in customer: find movie → showtime → seats → combo → pay → e-ticket and email → history → cancel |
 | `04-guest-booking.spec.js` | Guest: book and pay without an account → e-ticket email → look the ticket up by code → cancel it |
-| `05-showtime-operations.spec.js` | Manager schedules a showtime → customer books → staff checks in → started → completed |
+| `05-showtime-operations.spec.js` | Manager schedules a showtime → customer books → staff finds the guest and checks in → started → completed → revenue by day |
+| `06-user-management.spec.js` | Not one of the five flows (§2.1): admin locks and unlocks an account, then makes it staff of a cinema |
 
 Steps that the product cannot do yet are marked `test.fixme` with the missing API in the test body.
 Every run creates its own cinema, room, movie, showtimes and accounts, so the suite can run again
@@ -41,6 +42,9 @@ on the same database.
    ```
 
    `npx playwright show-report` opens the HTML report; failed tests keep a trace and a screenshot.
+
+The API allows 20 authentication requests per minute, and one full run uses nearly all of them:
+wait a minute before running the suite again, or sign-in is refused.
 
 ## Settings
 

@@ -1,15 +1,38 @@
 import { useQuery } from '@tanstack/react-query';
 import { useOutletContext, useSearchParams } from 'react-router';
+import { revenueReportQuerySchema } from '@cinema/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { formatCurrencyVND, formatDateVN } from '@/lib/utils';
 import { RankedBarChart } from './RankedBarChart';
-import { readRevenueReport, revenueReportErrorMessage, revenueReportQuerySchema } from './revenueReportApi';
+import { readRevenueReport, revenueReportErrorMessage } from './revenueReportApi';
 import { formatCompactVND, formatPercent, PERIODS, periodRange, rankWithOther } from './reportUtils';
+import { TrendChart } from './TrendChart';
 
 const number = new Intl.NumberFormat('vi-VN');
+
+// What the charts by day, movie and cinema measure. One at a time: the three have different units.
+const METRICS = {
+  revenue: { label: 'Doanh thu', key: 'revenueVnd', format: formatCurrencyVND, axis: formatCompactVND },
+  tickets: { label: 'Vé bán', key: 'ticketsSold', format: (value) => number.format(value) },
+  occupancy: { label: 'Tỷ lệ lấp đầy', key: 'occupancyRate', format: formatPercent, domain: [0, 1], isRate: true },
+};
+
+/** The three measures of a row, for the tooltip and the table. The "Khác" row has no occupancy. */
+const MEASURES = Object.values(METRICS).map(({ label, key, format }) => ({
+  label, numeric: true, render: (row) => (row[key] === undefined ? '—' : format(row[key])),
+}));
+
+/** Tooltip and table of a chart whose rows are named by `render`. */
+function rowDetails(label, render) {
+  const columns = [{ label, render }, ...MEASURES];
+  return { columns, details: (row) => columns.map((column) => [column.label, column.render(row)]) };
+}
+const DAY = rowDetails('Ngày', (row) => formatDateVN(row.date));
+const MOVIE = rowDetails('Phim', (row) => row.movieTitle);
+const CINEMA = rowDetails('Rạp', (row) => row.cinemaName);
 
 function readFilters(search, user) {
   const period = search.get('period') === 'custom' || PERIODS[search.get('period')] ? search.get('period') : '7d';
@@ -35,6 +58,8 @@ export function AdminRevenuePage() {
   const [search, setSearch] = useSearchParams();
   const manager = user.role === 'manager';
   const { period, query } = readFilters(search, user);
+  const metricName = Object.hasOwn(METRICS, search.get('metric') ?? '') ? search.get('metric') : 'revenue';
+  const metric = METRICS[metricName];
   const valid = revenueReportQuerySchema.safeParse(query);
 
   const report = useQuery({
@@ -59,8 +84,10 @@ export function AdminRevenuePage() {
   }
 
   const data = report.data;
-  const byMovie = data ? rankWithOther(data.byMovie, { value: 'revenueVnd', label: 'movieTitle' }) : [];
-  const byCinema = data ? rankWithOther(data.byCinema, { value: 'revenueVnd', label: 'cinemaName' }) : [];
+  // Rates cannot be folded into one "Khác" bar, so that ranking lists every row.
+  const limit = metric.isRate ? Infinity : undefined;
+  const byMovie = data ? rankWithOther(data.byMovie, { value: metric.key, label: 'movieTitle', limit }) : [];
+  const byCinema = data ? rankWithOther(data.byCinema, { value: metric.key, label: 'cinemaName', limit }) : [];
   const byRoom = data
     ? rankWithOther(data.occupancyByRoom.map((room) => ({ ...room, label: `${room.roomName} · ${room.cinemaName}` })),
       { value: 'occupancyRate', label: 'label', limit: Infinity })
@@ -73,7 +100,7 @@ export function AdminRevenuePage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Báo cáo doanh thu</h1>
         <p className="mt-2 text-sm text-slate-400">
-          {manager ? cinemas[0]?.name ?? 'Rạp được phân công' : 'Doanh thu từ vé đã thanh toán, theo ngày chiếu (giờ Việt Nam).'}
+          {manager ? cinemas[0]?.name ?? 'Rạp được phân công' : 'Doanh thu, số vé bán và tỷ lệ lấp đầy của các cụm rạp.'}
         </p>
       </div>
 
@@ -106,6 +133,12 @@ export function AdminRevenuePage() {
             </Select>
           </div>
         )}
+        <div className="w-44">
+          <label htmlFor="report-metric" className="mb-1 block text-sm font-medium">Chỉ số</label>
+          <Select id="report-metric" value={metricName} onChange={(event) => update({ metric: event.target.value })}>
+            {Object.entries(METRICS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          </Select>
+        </div>
       </div>
 
       {rangeError ? (
@@ -119,7 +152,9 @@ export function AdminRevenuePage() {
         </Card>
       ) : (
         <>
-          <p className="text-sm text-slate-400">Từ {formatDateVN(data.from)} đến {formatDateVN(data.to)}</p>
+          <p className="text-sm text-slate-400">
+            Từ {formatDateVN(data.from)} đến {formatDateVN(data.to)} (giờ Việt Nam). Doanh thu và vé bán tính theo ngày thanh toán, tỷ lệ lấp đầy tính theo ngày chiếu.
+          </p>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatTile label="Tổng doanh thu" value={formatCurrencyVND(data.summary.revenueVnd)}
               hint={`Vé ${formatCurrencyVND(data.summary.ticketRevenueVnd)} · Combo ${formatCurrencyVND(data.summary.comboRevenueVnd)}`} />
@@ -128,24 +163,17 @@ export function AdminRevenuePage() {
             <StatTile label="Tỷ lệ lấp đầy" value={formatPercent(data.summary.occupancyRate)} hint="Ghế đã bán / tổng ghế các suất" />
           </div>
 
-          <RankedBarChart title="Doanh thu theo phim" description="8 phim cao nhất; các phim còn lại gộp vào “Khác”."
-            rows={byMovie} labelKey="movieTitle" valueKey="revenueVnd" formatValue={formatCurrencyVND} formatAxis={formatCompactVND}
-            details={(row) => [['Phim', row.movieTitle], ['Doanh thu', formatCurrencyVND(row.revenueVnd)], ['Vé bán', number.format(row.ticketsSold)]]}
-            columns={[
-              { label: 'Phim', render: (row) => row.movieTitle },
-              { label: 'Doanh thu', numeric: true, render: (row) => formatCurrencyVND(row.revenueVnd) },
-              { label: 'Vé bán', numeric: true, render: (row) => number.format(row.ticketsSold) },
-            ]} />
+          <TrendChart title={`${metric.label} theo ngày`} rows={data.byDate} valueKey={metric.key}
+            formatAxis={metric.axis ?? metric.format} allowDecimals={Boolean(metric.isRate)} {...DAY} />
+
+          <RankedBarChart title={`${metric.label} theo phim`}
+            description={metric.isRate ? 'Các phim có vé bán trong kỳ.' : '8 phim cao nhất; các phim còn lại gộp vào “Khác”.'}
+            rows={byMovie} labelKey="movieTitle" valueKey={metric.key} domain={metric.domain}
+            formatValue={metric.format} formatAxis={metric.axis} {...MOVIE} />
 
           {showCinemaChart && (
-            <RankedBarChart title="Doanh thu theo rạp" rows={byCinema} labelKey="cinemaName" valueKey="revenueVnd"
-              formatValue={formatCurrencyVND} formatAxis={formatCompactVND}
-              details={(row) => [['Rạp', row.cinemaName], ['Doanh thu', formatCurrencyVND(row.revenueVnd)], ['Vé bán', number.format(row.ticketsSold)]]}
-              columns={[
-                { label: 'Rạp', render: (row) => row.cinemaName },
-                { label: 'Doanh thu', numeric: true, render: (row) => formatCurrencyVND(row.revenueVnd) },
-                { label: 'Vé bán', numeric: true, render: (row) => number.format(row.ticketsSold) },
-              ]} />
+            <RankedBarChart title={`${metric.label} theo rạp`} rows={byCinema} labelKey="cinemaName" valueKey={metric.key}
+              domain={metric.domain} formatValue={metric.format} formatAxis={metric.axis} {...CINEMA} />
           )}
 
           <RankedBarChart title="Tỷ lệ lấp đầy phòng chiếu" description="Ghế đã bán trên tổng số ghế của các suất chiếu trong kỳ."

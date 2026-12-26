@@ -18,16 +18,19 @@ const manager = { ...admin, role: 'manager', cinemaId: cinemaA.id };
 const uuid = (n) => `30000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 const movies = ['Mưa Đỏ', 'Avatar 3', 'Zootopia 2', 'Wicked', 'Tron: Ares', 'Conan', 'Lilo & Stitch', 'Mufasa', 'Dune', 'Elio']
-  .map((movieTitle, index) => ({ movieId: uuid(index + 1), movieTitle, revenueVnd: (10 - index) * 1_000_000, ticketsSold: (10 - index) * 10 }));
+  .map((movieTitle, index) => ({ movieId: uuid(index + 1), movieTitle, revenueVnd: (10 - index) * 1_000_000, ticketsSold: (10 - index) * 10, occupancyRate: (index + 1) / 20 }));
 
 const report = {
   from: '2026-12-13', to: '2026-12-19', cinemaId: null,
   summary: { revenueVnd: 55_000_000, ticketRevenueVnd: 45_000_000, comboRevenueVnd: 10_000_000, ticketsSold: 550, bookingsCount: 230, occupancyRate: 0.4234 },
   byMovie: movies,
   byCinema: [
-    { cinemaId: cinemaB.id, cinemaName: cinemaB.name, revenueVnd: 20_000_000, ticketsSold: 200 },
-    { cinemaId: cinemaA.id, cinemaName: cinemaA.name, revenueVnd: 35_000_000, ticketsSold: 350 },
+    { cinemaId: cinemaB.id, cinemaName: cinemaB.name, revenueVnd: 20_000_000, ticketsSold: 200, occupancyRate: 0.6 },
+    { cinemaId: cinemaA.id, cinemaName: cinemaA.name, revenueVnd: 35_000_000, ticketsSold: 350, occupancyRate: 0.3 },
   ],
+  byDate: [13, 14, 15, 16, 17, 18, 19].map((day) => ({
+    date: `2026-12-${day}`, revenueVnd: day === 15 ? 0 : 1_000_000 * day, ticketsSold: day === 15 ? 0 : day, occupancyRate: day / 100,
+  })),
   occupancyByRoom: [
     { roomId: uuid(21), roomName: 'Phòng 01', cinemaName: cinemaA.name, showtimesCount: 12, seatsSold: 300, seatCapacity: 1200, occupancyRate: 0.25 },
     { roomId: uuid(22), roomName: 'Phòng IMAX', cinemaName: cinemaA.name, showtimesCount: 8, seatsSold: 900, seatCapacity: 1000, occupancyRate: 0.9 },
@@ -88,8 +91,8 @@ describe('AdminRevenuePage', () => {
     await screen.findByText('55.000.000 ₫');
     const rows = tableRows('Doanh thu theo phim');
     expect(rows).toHaveLength(8);
-    expect(rows[0]).toEqual(['Mưa Đỏ', '10.000.000 ₫', '100']);
-    expect(rows[7]).toEqual(['Khác (3)', '6.000.000 ₫', '60']);
+    expect(rows[0]).toEqual(['Mưa Đỏ', '10.000.000 ₫', '100', '5%']);
+    expect(rows[7]).toEqual(['Khác (3)', '6.000.000 ₫', '60', '—']);
   });
 
   it('ranks cinemas and rooms from highest to lowest', async () => {
@@ -142,10 +145,40 @@ describe('AdminRevenuePage', () => {
     expect(Object.fromEntries(reportCalls()[0].searchParams)).toEqual({ from: '2026-12-01', to: '2026-12-10' });
   });
 
-  it('explains when the server has no report endpoint yet, and retries', async () => {
+  it('shows every day of the period in date order, days without sales included', async () => {
+    openPage();
+    await screen.findByText('55.000.000 ₫');
+    const rows = tableRows('Doanh thu theo ngày');
+    expect(rows).toHaveLength(7);
+    expect(rows[0]).toEqual(['13/12/2026', '13.000.000 ₫', '13', '13%']);
+    expect(rows[2]).toEqual(['15/12/2026', '0 ₫', '0', '15%']);
+    const region = screen.getByRole('region', { name: 'Doanh thu theo ngày' });
+    await waitFor(() => expect(region.querySelectorAll('.recharts-line-dot')).toHaveLength(7));
+  });
+
+  it('switches every breakdown to tickets sold without another request', async () => {
+    openPage();
+    await screen.findByText('55.000.000 ₫');
+    fireEvent.change(screen.getByLabelText('Chỉ số'), { target: { value: 'tickets' } });
+    for (const by of ['ngày', 'phim', 'rạp']) {
+      expect(await screen.findByRole('region', { name: `Vé bán theo ${by}` })).toBeInTheDocument();
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ranks by occupancy without folding rates into "Khác"', async () => {
+    openPage({ path: '/admin/reports?metric=occupancy' });
+    await screen.findByText('55.000.000 ₫');
+    const rows = tableRows('Tỷ lệ lấp đầy theo phim');
+    expect(rows).toHaveLength(10);
+    expect(rows[0]).toEqual(['Elio', '1.000.000 ₫', '10', '50%']);
+    expect(tableRows('Tỷ lệ lấp đầy theo rạp')[0][0]).toBe('Cinema Hà Nội');
+  });
+
+  it('explains when the cinema is out of scope, and retries', async () => {
     fetchMock.mockResolvedValue(reply(404, { success: false, error: { code: 'NOT_FOUND', message: 'x' } }));
     openPage();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Máy chủ chưa hỗ trợ báo cáo doanh thu.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không tìm thấy rạp này trong phạm vi quản lý.');
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
@@ -160,8 +193,8 @@ describe('AdminRevenuePage', () => {
   });
 
   it('says so when a period has no sales', async () => {
-    fetchMock.mockResolvedValue(reply(200, { success: true, data: { ...report, byMovie: [], byCinema: [], occupancyByRoom: [] } }));
+    fetchMock.mockResolvedValue(reply(200, { success: true, data: { ...report, byMovie: [], byCinema: [], occupancyByRoom: [], byDate: report.byDate.map((day) => ({ ...day, revenueVnd: 0 })) } }));
     openPage();
-    expect(await screen.findAllByText('Không có dữ liệu trong khoảng thời gian này.')).toHaveLength(2);
+    expect(await screen.findAllByText('Không có dữ liệu trong khoảng thời gian này.')).toHaveLength(3);
   });
 });

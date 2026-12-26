@@ -50,7 +50,7 @@ describe('Admin portal routes', () => {
   it('loads the admin scope with a bearer token and shows system navigation', async () => {
     openPortal();
     expect(await screen.findByText('Toàn hệ thống')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Cụm rạp' })).toBeInTheDocument();
+    for (const name of ['Cụm rạp', 'Thể loại', 'Người dùng']) expect(screen.getByRole('link', { name })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching('/admin/context$'), expect.objectContaining({
       headers: expect.objectContaining({ Authorization: 'Bearer session-token' }), cache: 'no-store',
     }));
@@ -61,7 +61,7 @@ describe('Admin portal routes', () => {
     openPortal('/admin/cinemas');
     expect(await screen.findByRole('link', { name: 'Rạp của tôi' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Cụm rạp' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Combo bắp nước' })).not.toBeInTheDocument();
+    for (const name of ['Combo bắp nước', 'Thể loại', 'Người dùng']) expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: cinema.name })).toBeInTheDocument();
   });
 

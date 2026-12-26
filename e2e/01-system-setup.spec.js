@@ -3,9 +3,11 @@ import { randomSlot, vietnamLocal } from './support/api.js';
 import { ACCOUNTS, API_URL, runId } from './support/env.js';
 import { signIn } from './support/ui.js';
 
-// §2.2 flow 1 — an admin sets the system up: cinema → room and seat map → movie (and genres)
+// §2.2 flow 1 — an admin sets the system up: cinema → room and seat map → genre and movie
 // → pricing and concession combos → a scheduled showtime that customers can see.
 // Every run creates its own cinema, room and movie, so it can repeat on the same database.
+const GENRE = 'Tài liệu';
+
 test.describe.serial('system setup', () => {
   const id = runId();
   const cinemaName = `CinemaHub E2E ${id}`;
@@ -88,6 +90,18 @@ test.describe.serial('system setup', () => {
     expect(await vipCount()).toBe(vipBefore + 8);
   });
 
+  test('admin adds a genre', async () => {
+    await admin.goto('/admin/genres');
+    const list = admin.getByRole('region', { name: /^Thể loại hiện có \(/ });
+    await expect(list).toBeVisible();
+    const exists = await list.getByText(GENRE, { exact: true }).count() > 0;
+    await admin.getByLabel('Tên thể loại').fill(GENRE);
+    await admin.getByRole('button', { name: 'Thêm thể loại' }).click();
+    // Genres cannot be deleted, so every run uses the same one: the first creates it, later ones are refused.
+    await expect(admin.getByText(exists ? 'Thể loại này đã tồn tại.' : `Đã thêm thể loại ${GENRE}.`)).toBeVisible();
+    await expect(list.getByText(GENRE, { exact: true })).toBeVisible();
+  });
+
   test('admin adds a movie', async () => {
     await admin.goto('/admin/catalog/movies');
     await admin.getByRole('button', { name: 'Thêm phim' }).click();
@@ -106,9 +120,12 @@ test.describe.serial('system setup', () => {
     await admin.getByLabel('Tìm kiếm').fill(movieTitle);
     await admin.getByRole('button', { name: 'Tìm', exact: true }).click();
     await admin.getByRole('button', { name: `Sửa ${movieTitle}` }).click();
-    await admin.getByRole('dialog', { name: 'Sửa phim' }).getByRole('checkbox', { name: 'Hành động' }).check();
+    for (const name of ['Hành động', GENRE]) {
+      await admin.getByRole('dialog', { name: 'Sửa phim' }).getByRole('checkbox', { name }).check();
+    }
     await fillCatalogForm('Sửa phim', { 'Đạo diễn': 'Đạo diễn E2E' });
     await expect(admin.getByRole('row', { name: new RegExp(movieTitle) })).toContainText('Hành động');
+    await expect(admin.getByRole('row', { name: new RegExp(movieTitle) })).toContainText(GENRE);
 
     // A later edit of another field keeps the genres and the age rating.
     await admin.getByRole('button', { name: `Sửa ${movieTitle}` }).click();

@@ -107,6 +107,14 @@ describe('Authentication routes', () => {
     expect(form.getByRole('button', { name: 'Đăng nhập' })).toBeEnabled();
   });
 
+  it('tells a locked user apart from a wrong password', async () => {
+    fetchMock.mockResolvedValue(reply(403, { success: false, error: { code: 'ACCOUNT_LOCKED', message: 'x' } }));
+    const form = await openPage('/login');
+    fillLogin(form);
+    fireEvent.click(form.getByRole('button', { name: 'Đăng nhập' }));
+    expect(await form.findByRole('alert')).toHaveTextContent('Tài khoản đã bị khóa.');
+  });
+
   it('rejects an incomplete login response', async () => {
     fetchMock.mockResolvedValue(reply(200, { success: true, data: {} }));
     const form = await openPage('/login');
@@ -160,5 +168,65 @@ describe('Authentication routes', () => {
     fireEvent.click(form.getByRole('button', { name: 'Xác thực email' }));
     expect(await form.findByRole('alert')).toHaveTextContent('Liên kết xác thực đã hết hạn hoặc không hợp lệ.');
     expect(router.state.location.pathname).toBe('/verify-email');
+  });
+
+  it('asks for a reset link without saying whether the email has an account', async () => {
+    fetchMock.mockResolvedValue(reply(200, { success: true, data: { message: 'x' } }));
+    const form = await openPage('/login');
+    fireEvent.click(form.getByRole('link', { name: 'Quên mật khẩu?' }));
+    expect(await form.findByRole('heading', { name: 'Quên mật khẩu' })).toBeInTheDocument();
+    fireEvent.change(form.getByLabelText('Email'), { target: { value: ` ${credentials.email} ` } });
+    fireEvent.click(form.getByRole('button', { name: 'Gửi liên kết' }));
+
+    expect(await form.findByRole('heading', { name: 'Kiểm tra email' })).toBeInTheDocument();
+    expect(form.getByText(/^Nếu/)).toHaveTextContent(`Nếu ${credentials.email} đã có tài khoản`);
+    expectRequest('forgot-password', { email: credentials.email });
+  });
+
+  function fillNewPassword(form, password, confirmation = password) {
+    fireEvent.change(form.getByLabelText('Mật khẩu mới'), { target: { value: password } });
+    fireEvent.change(form.getByLabelText('Nhập lại mật khẩu mới'), { target: { value: confirmation } });
+    fireEvent.click(form.getByRole('button', { name: 'Đặt lại mật khẩu' }));
+  }
+
+  it('requires a reset token', async () => {
+    const form = await openPage('/reset-password');
+    expect(form.getByText('Liên kết đặt lại mật khẩu không hợp lệ.')).toBeInTheDocument();
+    expect(form.queryByLabelText('Mật khẩu mới')).not.toBeInTheDocument();
+  });
+
+  it('checks the new password before sending it', async () => {
+    const form = await openPage('/reset-password?token=reset-token');
+    fillNewPassword(form, 'Cinema2027', 'Cinema2028');
+    expect(await form.findByText('Mật khẩu nhập lại không khớp')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('resets the password and returns to login', async () => {
+    fetchMock.mockResolvedValue(reply(200, { success: true, data: { passwordReset: true } }));
+    const form = await openPage('/reset-password?token=reset-token');
+    fillNewPassword(form, 'Cinema2027');
+    expect(await form.findByRole('status')).toHaveTextContent('Đã đổi mật khẩu.');
+    expect(router.state.location.pathname).toBe('/login');
+    expect(router.state.location.search).toBe('');
+    expectRequest('reset-password', { token: 'reset-token', newPassword: 'Cinema2027' });
+  });
+
+  it('ends a session that is open in this browser after a reset', async () => {
+    refreshMock.mockResolvedValueOnce(reply(200, { success: true, data: { accessToken: 'returning-session' } }));
+    fetchMock.mockImplementation(async () => reply(200, { success: true, data: {} }));
+    const form = await openPage('/reset-password?token=reset-token');
+    await screen.findByRole('button', { name: 'Đăng xuất' });
+    fillNewPassword(form, 'Cinema2027');
+    expect(await form.findByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Đăng xuất' })).not.toBeInTheDocument();
+  });
+
+  it('offers another link when the reset link has expired', async () => {
+    fetchMock.mockResolvedValue(reply(410, { success: false, error: { code: 'TOKEN_EXPIRED' } }));
+    const form = await openPage('/reset-password?token=expired-token');
+    fillNewPassword(form, 'Cinema2027');
+    expect(await form.findByRole('alert')).toHaveTextContent('Liên kết đặt lại mật khẩu đã hết hạn hoặc không hợp lệ.');
+    expect(form.getByRole('link', { name: 'Gửi lại liên kết khác' })).toHaveAttribute('href', '/forgot-password');
   });
 });

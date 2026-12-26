@@ -1,4 +1,5 @@
-import { authUserSchema } from '@cinema/shared';
+import { z } from 'zod';
+import { adminCatalogMetaSchema, authUserSchema, staffShowtimeAttendeesSchema } from '@cinema/shared';
 import { staffCheckInResultSchema } from './checkInSchemas';
 import { apiRequest } from '@/api/client';
 
@@ -15,8 +16,8 @@ export async function readCinemaName(cinemaId, signal) {
 }
 
 /**
- * Whether the current account may use the check-in page. The server still
- * decides every check-in; this only keeps other accounts off the page.
+ * Whether the current account may use the staff pages. The server still
+ * decides every request; this only keeps other accounts off the pages.
  */
 export function canCheckIn(user) {
   if (!user || user.status !== 'active' || !CHECK_IN_ROLES.includes(user.role)) return false;
@@ -28,6 +29,44 @@ export async function checkInTicket(input, accessToken) {
     method: 'POST', accessToken, cache: 'no-store', body: input,
   });
   return staffCheckInResultSchema.parse(result?.success === true ? result.data : null);
+}
+
+const optional = (schema) => schema.optional().catch(undefined);
+
+/** Filters of the staff showtimes page, read from the URL. A value that makes no sense is ignored. */
+export const staffShowtimesFilterSchema = z.object({
+  page: z.coerce.number().int().positive().catch(1),
+  date: optional(z.iso.date()),
+  cinemaId: optional(z.uuid()),
+});
+
+const staffShowtimeSchema = staffShowtimeAttendeesSchema.shape.showtime.extend({
+  cinemaName: z.string(),
+  totalSeats: z.int().nonnegative(),
+  availableSeats: z.int().nonnegative(),
+});
+
+/** Reads the showtimes of a day, past ones included. The server limits staff and managers to their cinema. */
+export async function readStaffShowtimes(params, accessToken, signal) {
+  const query = new URLSearchParams({ pageSize: '20' });
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== undefined) query.set(name, String(value));
+  }
+  const result = await apiRequest(`/staff/showtimes?${query}`, { accessToken, cache: 'no-store', signal });
+  if (result?.success !== true) throw new Error('Invalid showtimes response');
+  return { items: z.array(staffShowtimeSchema).parse(result.data), meta: adminCatalogMetaSchema.parse(result.meta) };
+}
+
+export async function readAttendees(showtimeId, accessToken, signal) {
+  const result = await apiRequest(`/staff/showtimes/${encodeURIComponent(showtimeId)}/attendees`, { accessToken, cache: 'no-store', signal });
+  return staffShowtimeAttendeesSchema.parse(result?.success === true ? result.data : null);
+}
+
+const cinemasSchema = z.array(z.object({ id: z.uuid(), name: z.string() }));
+
+export async function readCinemas(signal) {
+  const result = await apiRequest('/cinemas?pageSize=100', { signal });
+  return cinemasSchema.parse(result?.success === true ? result.data : null);
 }
 
 const errorMessages = {

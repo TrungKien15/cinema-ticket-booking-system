@@ -6,11 +6,10 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { SHOWTIME_STATUSES as statuses } from '@/lib/showtimeStatus';
 import { formatCurrencyVND, formatDateTimeVN, getDateKeyVN } from '@/lib/utils';
 import { SchedulingDialog, ShowtimeForm } from './ShowtimeForm';
 import { readScheduledShowtimes, saveScheduledShowtime, schedulingError } from './showtimeSchedulingApi';
-
-const statuses = { on_sale: 'Đang mở bán', started: 'Đang chiếu', completed: 'Đã hoàn tất', cancelled: 'Đã hủy' };
 
 export function AdminShowtimesPage() {
   const { user, cinemas, accessToken } = useOutletContext();

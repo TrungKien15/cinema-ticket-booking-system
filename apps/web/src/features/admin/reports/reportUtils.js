@@ -21,7 +21,8 @@ export function periodRange(period, now = new Date()) {
 
 /**
  * Rank rows by value, largest first, and fold everything past `limit`
- * into one "Khác" row so a long tail never gets its own bar.
+ * into one "Khác" row so a long tail never gets its own bar. Rates cannot be
+ * added up, so that row has no `occupancyRate`.
  */
 export function rankWithOther(rows, { value, label, limit = 8 }) {
   const ranked = [...rows].sort((a, b) => b[value] - a[value] || String(a[label]).localeCompare(String(b[label]), 'vi'));
@@ -30,7 +31,7 @@ export function rankWithOther(rows, { value, label, limit = 8 }) {
   const rest = ranked.slice(limit - 1);
   const other = { [label]: `Khác (${rest.length})`, isOther: true };
   for (const key of Object.keys(rest[0])) {
-    if (typeof rest[0][key] === 'number') other[key] = rest.reduce((sum, row) => sum + row[key], 0);
+    if (key !== 'occupancyRate' && typeof rest[0][key] === 'number') other[key] = rest.reduce((sum, row) => sum + row[key], 0);
   }
   return [...kept, other];
 }
@@ -40,5 +41,5 @@ export function formatPercent(rate) {
 }
 
 export function formatCompactVND(amount) {
-  return `${new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 1 }).format(amount)} ₫`;
+  return `${new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 2 }).format(amount)} ₫`;
 }
