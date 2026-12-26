@@ -1,15 +1,19 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CheckCircle2, Film, Home, Mail, Search } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Film, Home, Mail, Search } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router';
 import { bookingLookupErrorMessage, lookupBookingTicket } from '../../../api/bookingLookupApi.js';
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert.jsx';
 import { Card } from '../../../components/ui/card.jsx';
 import { Skeleton } from '../../../components/ui/skeleton.jsx';
+import { cn } from '../../../lib/utils.js';
 import { clearPersistedBookingState } from '../context/bookingReducer.js';
 import { getConfirmationStorageKey } from '../payment/paymentConfig.js';
 import { TicketCard } from './TicketCard.jsx';
 import { normalizeConfirmationTicket } from './ticketQrUtils.js';
+
+// The API allows 20 lookups a minute.
+const PENDING_POLL_MS = 4_000;
 
 function readPersistedConfirmation(bookingCode) {
   if (!bookingCode || typeof window === 'undefined' || !window.sessionStorage) {
@@ -24,6 +28,33 @@ function readPersistedConfirmation(bookingCode) {
   }
 }
 
+/** What the page announces for a ticket. Only a usable ticket shows its QR code. */
+function headingFor(ticket) {
+  if (ticket.showtimeCancelled && ticket.status !== 'cancelled') {
+    return { title: 'Vé không còn sử dụng được', text: 'Suất chiếu của vé này đã bị rạp hủy.' };
+  }
+  switch (ticket.status) {
+    case 'confirmed':
+      return {
+        usable: true,
+        title: 'Đặt vé thành công!',
+        text: 'Vé điện tử của bạn đã sẵn sàng. Vui lòng xuất trình mã QR bên dưới tại quầy soát vé hoặc lưu mã đặt chỗ để tra cứu khi cần.',
+      };
+    case 'pending':
+      return {
+        waiting: true,
+        title: 'Đang chờ xác nhận thanh toán',
+        text: 'Mã QR sẽ hiện ở đây khi hệ thống xác nhận thanh toán. Bạn có thể lưu mã đặt chỗ để tra cứu lại.',
+      };
+    case 'checked_in':
+      return { title: 'Vé đã được soát', text: 'Vé này đã được dùng để vào rạp.' };
+    case 'cancelled':
+      return { title: 'Vé đã hủy', text: 'Vé này không còn sử dụng được.' };
+    default:
+      return { title: 'Đơn đặt vé đã hết hạn', text: 'Đơn không được thanh toán kịp thời gian giữ ghế nên không còn hiệu lực.' };
+  }
+}
+
 export function ConfirmationPage() {
   const { bookingCode = '' } = useParams();
   const location = useLocation();
@@ -33,8 +64,7 @@ export function ConfirmationPage() {
     [bookingCode, location.state],
   );
 
-  const shouldLookup = !localSnapshot && Boolean(bookingCode);
-  const needsPendingSync = Boolean(bookingCode) && localSnapshot?.status === 'pending';
+  const shouldLookup = !localSnapshot;
   const {
     data: lookedUpTicket,
     isLoading,
@@ -42,16 +72,17 @@ export function ConfirmationPage() {
   } = useQuery({
     queryKey: ['confirmation-ticket', bookingCode],
     queryFn: () => lookupBookingTicket({ bookingCode }),
-    enabled: shouldLookup || needsPendingSync,
+    // The snapshot may be old: the ticket can have been cancelled or checked in since it was saved.
+    enabled: Boolean(bookingCode),
     retry: false,
-    staleTime: 60 * 1000,
-    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 1500 : false),
+    staleTime: 0,
+    refetchInterval: (query) => (query.state.data?.status === 'pending' ? PENDING_POLL_MS : false),
   });
 
   const ticket = useMemo(() => {
     if (localSnapshot) {
       const merged =
-        lookedUpTicket && lookedUpTicket.status !== localSnapshot.status
+        lookedUpTicket
           ? {
               ...localSnapshot,
               status: lookedUpTicket.status || localSnapshot.status,
@@ -62,11 +93,7 @@ export function ConfirmationPage() {
       return normalizeConfirmationTicket(merged, bookingCode);
     }
 
-    const source = lookedUpTicket || null;
-    if (!source) {
-      return bookingCode ? normalizeConfirmationTicket({ bookingCode }, bookingCode) : null;
-    }
-    return normalizeConfirmationTicket(source, bookingCode);
+    return lookedUpTicket ? normalizeConfirmationTicket(lookedUpTicket, bookingCode) : null;
   }, [bookingCode, localSnapshot, lookedUpTicket]);
 
   useEffect(() => {
@@ -94,6 +121,9 @@ export function ConfirmationPage() {
       // Ignore storage errors
     }
   }, [bookingCode, localSnapshot, lookedUpTicket]);
+
+  const heading = ticket && headingFor(ticket);
+  const HeadingIcon = heading?.usable ? CheckCircle2 : heading?.waiting ? Clock : AlertCircle;
 
   useEffect(() => {
     if (ticket?.showtimeId) {
@@ -124,15 +154,15 @@ export function ConfirmationPage() {
         </Alert>
       ) : null}
 
-      {!isLoading && (!shouldLookup || !error) && ticket ? (
+      {ticket ? (
         <>
           <div className="flex flex-col items-center gap-2 text-center print:hidden">
-            <CheckCircle2 className="h-11 w-11 text-emerald-400" aria-hidden="true" />
-            <h1 className="text-2xl font-semibold text-[#EEF0F5]">Đặt vé thành công!</h1>
-            <p className="max-w-xl text-sm text-slate-400">
-              Vé điện tử của bạn đã sẵn sàng. Vui lòng xuất trình mã QR bên dưới tại quầy soát vé
-              hoặc lưu mã đặt chỗ để tra cứu khi cần.
-            </p>
+            <HeadingIcon
+              className={cn('h-11 w-11', heading.usable ? 'text-emerald-400' : heading.waiting ? 'text-amber-300' : 'text-slate-400')}
+              aria-hidden="true"
+            />
+            <h1 className="text-2xl font-semibold text-[#EEF0F5]">{heading.title}</h1>
+            <p className="max-w-xl text-sm text-slate-400">{heading.text}</p>
           </div>
 
           {ticket.showtimeCancelled ? (
@@ -149,7 +179,7 @@ export function ConfirmationPage() {
             </Alert>
           ) : null}
 
-          {ticket.customerInfo?.email ? (
+          {heading.usable && ticket.customerInfo?.email ? (
             <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-200 print:hidden">
               <Mail className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
               <span>
@@ -159,7 +189,7 @@ export function ConfirmationPage() {
             </div>
           ) : null}
 
-          <TicketCard ticket={ticket} />
+          <TicketCard ticket={ticket} showQr={Boolean(heading.usable)} />
         </>
       ) : null}
 
