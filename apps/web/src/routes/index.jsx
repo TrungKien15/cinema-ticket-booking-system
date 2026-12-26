@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { RootLayout } from '@/components/layout/RootLayout';
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary';
 import { HomePage } from '@/features/home/HomePage';
@@ -23,12 +23,18 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    path: '/staff/check-in',
-    lazy: async () => ({ Component: (await import('@/features/staff/StaffCheckInPage')).StaffCheckInPage }),
+    path: '/staff',
+    lazy: async () => ({ Component: (await import('@/features/staff/StaffLayout')).StaffLayout }),
     errorElement: <ErrorBoundary />,
     HydrateFallback: RouteFallback,
   },
   {
+    children: [
+      { index: true, element: <Navigate to="/staff/check-in" replace /> },
+      { path: 'check-in', lazy: async () => ({ Component: (await import('@/features/staff/StaffCheckInPage')).StaffCheckInPage }) },
+      { path: 'showtimes', lazy: async () => ({ Component: (await import('@/features/staff/StaffShowtimesPage')).StaffShowtimesPage }) },
+      { path: 'showtimes/:showtimeId', lazy: async () => ({ Component: (await import('@/features/staff/AttendeesPage')).AttendeesPage }) },
+    ],
     path: '/',
     element: <RootLayout />,
     errorElement: <ErrorBoundary />,

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext } from '@/features/auth/AuthContext';
 import { StaffCheckInPage } from './StaffCheckInPage';
+import { StaffLayout } from './StaffLayout';
 
 // The camera cannot run in jsdom: a stand-in scanner lets a test "show" a QR to it.
 vi.mock('./QrScanner', () => ({
@@ -51,7 +52,7 @@ function openPage(auth = { status: 'authenticated', accessToken: 'session-token'
   render(<QueryClientProvider client={client}><AuthContext.Provider value={auth}>
     <MemoryRouter initialEntries={['/staff/check-in']}><Routes>
       <Route path="/login" element={<h1>Đăng nhập</h1>} />
-      <Route path="/staff/check-in" element={<StaffCheckInPage />} />
+      <Route path="/staff" element={<StaffLayout />}><Route path="check-in" element={<StaffCheckInPage />} /></Route>
     </Routes></MemoryRouter>
   </AuthContext.Provider></QueryClientProvider>);
 }
@@ -106,7 +107,7 @@ describe('StaffCheckInPage', () => {
   it('offers a retry when the profile cannot load', async () => {
     fetchMock.mockResolvedValue(reply(500, null, { code: 'INTERNAL_SERVER_ERROR', message: 'x' }));
     openPage();
-    expect(await screen.findByRole('heading', { name: 'Chưa thể tải trang soát vé' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Chưa thể tải trang nhân viên' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
   });
 

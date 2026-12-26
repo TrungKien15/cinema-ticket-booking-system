@@ -1,17 +1,16 @@
 import { useCallback, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, Navigate } from 'react-router';
-import { CheckCircle2, Keyboard, QrCode, ScanLine, XCircle } from 'lucide-react';
+import { useOutletContext } from 'react-router';
+import { CheckCircle2, Keyboard, ScanLine, XCircle } from 'lucide-react';
 import { bookingLookupSchema } from '@cinema/shared';
-import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn, formatDateTimeVN, formatTimeVN } from '@/lib/utils';
 import { QrScanner } from './QrScanner';
-import { canCheckIn, checkInErrorMessage, checkInTicket, readCinemaName, readCurrentUser } from './staffApi';
+import { checkInErrorMessage, checkInTicket } from './staffApi';
 import { parseTicketQr } from './ticketQr';
 
 const HISTORY_LIMIT = 8;
@@ -97,25 +96,10 @@ function ResultPanel({ result }) {
 }
 
 export function StaffCheckInPage() {
-  const { status, accessToken } = useAuth();
+  const { accessToken } = useOutletContext();
   const [mode, setMode] = useState('scan');
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState([]);
-
-  const me = useQuery({
-    queryKey: ['auth-me', accessToken],
-    queryFn: ({ signal }) => readCurrentUser(accessToken, signal),
-    enabled: status === 'authenticated',
-    retry: false, gcTime: 0, staleTime: 0,
-  });
-  const cinemaId = me.data?.cinemaId;
-  const cinemaName = useQuery({
-    queryKey: ['cinema-name', cinemaId],
-    queryFn: ({ signal }) => readCinemaName(cinemaId, signal),
-    enabled: Boolean(cinemaId),
-    retry: false,
-  });
-
   const checkIn = useMutation({ mutationFn: (input) => checkInTicket(input, accessToken) });
   const { mutateAsync, isPending } = checkIn;
 
@@ -149,45 +133,10 @@ export function StaffCheckInPage() {
     void submit(input);
   }, [isPending, submit]);
 
-  const login = <Navigate to="/login" replace state={{ returnTo: '/staff/check-in' }} />;
-  if (status === 'loading') return <p role="status" className="p-6 text-slate-400">Đang khôi phục phiên…</p>;
-  if (status === 'anonymous' || me.error?.status === 401) return login;
-  if (me.isPending) return <p role="status" className="p-6 text-slate-400">Đang kiểm tra quyền truy cập…</p>;
-
-  if (me.isError || !canCheckIn(me.data)) {
-    const denied = !me.isError || me.error?.status === 403;
-    return (
-      <main className="mx-auto max-w-lg space-y-4 px-5 py-12">
-        <h1 className="text-2xl font-bold">{denied ? 'Không có quyền truy cập' : 'Chưa thể tải trang soát vé'}</h1>
-        <p role="alert" className="text-sm text-slate-400">
-          {denied ? 'Trang này dành cho nhân viên soát vé, quản lý rạp và quản trị viên đang hoạt động.' : 'Vui lòng kiểm tra kết nối và thử lại.'}
-        </p>
-        {!denied && <Button onClick={() => me.refetch()}>Thử lại</Button>}
-        <Link to="/" className="block text-sm font-medium text-rose-400 underline">Về trang đặt vé</Link>
-      </main>
-    );
-  }
-
-  const user = me.data;
-  const cinemaLabel = user.role === 'admin' && !cinemaId ? 'Tất cả cụm rạp' : cinemaName.data;
-  const canManage = ['manager', 'admin'].includes(user.role);
-
   return (
-    <div className="min-h-screen bg-[#090B11] text-[#EEF0F5]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#11141C] px-5 py-4 sm:px-8">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-rose-500/10 text-rose-400"><QrCode aria-hidden="true" className="size-5" /></span>
-          <div>
-            <h1 className="text-lg font-bold">Soát vé</h1>
-            <p className="text-sm text-slate-400">{[user.fullName, cinemaLabel].filter(Boolean).join(' · ')}</p>
-          </div>
-        </div>
-        <Link to={canManage ? '/admin' : '/'} className="rounded-lg border border-white/12 px-3 py-2 text-sm font-medium hover:bg-white/[0.05]">
-          {canManage ? 'Về trang quản trị' : 'Về trang đặt vé'}
-        </Link>
-      </header>
-
-      <main className="mx-auto grid max-w-5xl gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[minmax(0,420px)_1fr]">
+    <>
+      <h1 className="text-2xl font-bold sm:text-3xl">Soát vé</h1>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
         <Card className="space-y-4 p-5">
           <div role="group" aria-label="Cách soát vé" className="flex gap-1 rounded-xl bg-white/[0.06] p-1">
             <ModeButton active={mode === 'scan'} icon={ScanLine} onClick={() => setMode('scan')}>Quét QR</ModeButton>
@@ -219,7 +168,7 @@ export function StaffCheckInPage() {
             )}
           </Card>
         </section>
-      </main>
-    </div>
+      </div>
+    </>
   );
 }
