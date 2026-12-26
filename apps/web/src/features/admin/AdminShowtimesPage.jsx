@@ -85,6 +85,7 @@ export function AdminShowtimesPage() {
           </Button>
         )}
         {row.status === 'on_sale' && <Link className="text-sm font-medium text-rose-400 underline" to={`/booking/${row.id}`}>Xem đặt vé</Link>}
+        <Link className="text-sm font-medium text-rose-400 underline" to={`/admin/bookings?showtimeId=${row.id}`} aria-label={`Đơn đặt ${row.movieTitle}`}>Đơn đặt</Link>
         {['completed', 'cancelled'].includes(row.status) && <span className="text-sm text-slate-400">Đã kết thúc</span>}
       </div>
     ) },

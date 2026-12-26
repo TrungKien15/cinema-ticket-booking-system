@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { Building2, CalendarDays, ChartColumn, Film, LayoutDashboard, LogOut, Popcorn, ScanLine } from 'lucide-react';
+import { Building2, CalendarDays, ChartColumn, Film, LayoutDashboard, LogOut, Popcorn, ScanLine, Ticket } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -53,6 +53,7 @@ export function AdminLayout() {
     // Combos are shared by every cinema, so only an admin sets them up.
     ...(manager ? [] : [{ to: '/admin/catalog/combos', label: 'Combo bắp nước', icon: Popcorn }]),
     { to: '/admin/showtimes', label: 'Suất chiếu', icon: CalendarDays },
+    { to: '/admin/bookings', label: 'Đặt chỗ', icon: Ticket },
     { to: '/admin/reports', label: 'Doanh thu', icon: ChartColumn },
     { to: '/staff/check-in', label: 'Soát vé', icon: ScanLine },
   ];

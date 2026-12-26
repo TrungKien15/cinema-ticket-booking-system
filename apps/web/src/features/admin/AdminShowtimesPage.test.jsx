@@ -77,6 +77,7 @@ describe('Showtime scheduling screen', () => {
     expect(await screen.findByRole('cell', { name: 'Mai' })).toBeInTheDocument();
     expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('status')).toBe('all');
     expect(screen.getByRole('link', { name: 'Xem đặt vé' })).toHaveAttribute('href', `/booking/${id}`);
+    expect(screen.getByRole('link', { name: 'Đơn đặt Mai' })).toHaveAttribute('href', `/admin/bookings?showtimeId=${id}`);
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer test-session');
   });
 
