@@ -31,11 +31,11 @@ function matches(attendee, text) {
 
 export function AttendeesPage() {
   const { showtimeId } = useParams();
-  const { accessToken } = useOutletContext();
+  const { user, accessToken } = useOutletContext();
   const [text, setText] = useState('');
   const [status, setStatus] = useState('all');
   const attendees = useQuery({
-    queryKey: ['staff-attendees', accessToken, showtimeId],
+    queryKey: ['staff-attendees', user.id, showtimeId],
     queryFn: ({ signal }) => readAttendees(showtimeId, accessToken, signal),
     // Guests are checked in at the door while this list is open.
     refetchInterval: REFRESH_MS,

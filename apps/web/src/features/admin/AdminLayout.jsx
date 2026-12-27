@@ -7,20 +7,20 @@ import { cn } from '@/lib/utils';
 import { readAdminContext } from './adminApi';
 
 export function AdminLayout() {
-  const { status, accessToken, signOut } = useAuth();
+  const { status, accessToken, userId, signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const context = useQuery({
-    queryKey: ['admin-context', accessToken],
+    queryKey: ['admin-context', userId],
     queryFn: ({ signal }) => readAdminContext(accessToken, signal),
     enabled: status === 'authenticated',
     retry: false, gcTime: 0, staleTime: 0,
   });
-  const login = <Navigate to="/login" replace state={{ returnToAdmin: true }} />;
+  const login = <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search }} />;
 
   if (status === 'loading') return <p role="status" className="p-6 text-slate-400">Đang khôi phục phiên…</p>;
   if (status === 'anonymous' || context.error?.status === 401) return login;
-  if (context.isPending || context.isFetching) return <p role="status" className="p-6 text-slate-400">Đang kiểm tra quyền truy cập…</p>;
+  if (context.isPending || (context.isFetching && !context.data)) return <p role="status" className="p-6 text-slate-400">Đang kiểm tra quyền truy cập…</p>;
 
   if (context.isError || !['admin', 'manager'].includes(context.data?.user.role) ||
       context.data.user.status !== 'active' || (context.data.user.role === 'manager' && !context.data.user.cinemaId)) {

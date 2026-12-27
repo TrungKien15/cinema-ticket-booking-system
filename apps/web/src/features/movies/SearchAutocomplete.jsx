@@ -283,9 +283,11 @@ export function SearchAutocomplete({
                           </p>
                         )}
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-medium text-slate-200 tabular-nums">
-                        {formatCurrencyVND(movie.basePrice)}
-                      </span>
+                      {movie.minPriceVnd && (
+                        <span className="shrink-0 font-mono text-xs font-medium text-slate-200 tabular-nums">
+                          Từ {formatCurrencyVND(movie.minPriceVnd)}
+                        </span>
+                      )}
                     </button>
                   </li>
                 );

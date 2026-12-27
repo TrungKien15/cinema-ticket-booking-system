@@ -35,6 +35,9 @@ describe('MoviesPage & MovieDetailPage (Ng1.3)', () => {
       'href',
       '/booking/66666666-6666-4666-8666-666666666601'
     );
+    // The buttons mix days and cinemas, so each one names both.
+    expect(showtimeLink).toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
+    expect(showtimeLink).toHaveTextContent(/CGV|BHD|Galaxy|Lotte|Rạp|Cinema/);
   });
 
   it('filters movies on MoviesPage by format, cinema, date, and slot', async () => {

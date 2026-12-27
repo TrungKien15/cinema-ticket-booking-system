@@ -32,9 +32,8 @@ export function createAdminCatalogRouter() {
         return sendSuccess(res, 200, items, meta);
       } catch (error) { return next(error); }
     });
-    const permission = resource.name === 'rooms' ? authorize('admin', 'manager') : authorize('admin');
     for (const method of ['post', 'patch']) {
-      router[method](`/${resource.name}${method === 'patch' ? '/:id' : ''}`, permission,
+      router[method](`/${resource.name}${method === 'patch' ? '/:id' : ''}`, authorize('admin'),
         validateBody(method === 'post' ? resource.create : resource.update), async (req, res, next) => {
           try {
             const result = await saveAdminCatalog(resource.name, req.user, req.params.id, req.body);

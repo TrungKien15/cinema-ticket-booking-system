@@ -1,21 +1,43 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { m } from 'motion/react';
 import { Armchair, ArrowLeft, Calendar, Check, Clock, Heart, Share2, Star, Users } from 'lucide-react';
 import { API_BASE_URL } from '@/api/client';
 import { useMovie } from '@/api/movieApi';
-import { useCinemas, useShowtimes } from '@/api/showtimeApi';
-import { CINEMA_EASE, ScrollReveal } from '@/components/motion';
+import { useCinemas, useShowtimes, useShowtimeSeats } from '@/api/showtimeApi';
+import { ScrollReveal } from '@/components/motion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatCurrencyVND, formatDateVN, getDateKeyVN } from '@/lib/utils';
+import { formatCurrencyVND, formatDateTimeVN, formatDateVN, getDateKeyVN } from '@/lib/utils';
 import { ShowtimeFilter } from './ShowtimeFilter';
 import { ShowtimeList } from './ShowtimeList';
 
-function roundTo5000(amount) {
-  return Math.round(amount / 5000) * 5000;
-}
+const SEAT_TIERS = [
+  {
+    key: 'standard',
+    name: 'Ghế Thường',
+    icon: Armchair,
+    accent: 'border-white/[0.08]',
+    iconClass: 'border border-white/10 bg-[#1A1E28] text-slate-300',
+    description: 'Vị trí tiêu chuẩn, góc nhìn rõ ràng toàn bộ màn hình chiếu',
+  },
+  {
+    key: 'vip',
+    name: 'Ghế VIP',
+    icon: Star,
+    accent: 'border-amber-400/25',
+    iconClass: 'border border-amber-400/20 bg-[#1A1E28] text-amber-300',
+    description: 'Hàng ghế trung tâm tầm nhìn đẹp, âm thanh vòm sống động',
+  },
+  {
+    key: 'couple',
+    name: 'Ghế Đôi (Couple)',
+    icon: Heart,
+    accent: 'border-rose-400/25',
+    iconClass: 'border border-rose-400/20 bg-[#1A1E28] text-rose-300',
+    description: 'Ghế đôi rộng rãi hàng sau cho 2 người, không áp dụng luật ghế lẻ',
+  },
+];
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -23,7 +45,6 @@ export function MovieDetailPage() {
   const { movieId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [copiedShare, setCopiedShare] = useState(false);
-  const [selectedTier, setSelectedTier] = useState(null);
 
   const cinema = searchParams.get('cinema') || 'all';
   const date = searchParams.get('date') || 'all';
@@ -47,6 +68,14 @@ export function MovieDetailPage() {
     },
     { enabled: Boolean(resolvedMovieId) }
   );
+
+  // Only the seat map has the prices customers pay; the base price of a showtime is a fallback.
+  const nextShowtime = allMovieShowtimes[0];
+  const { data: nextSeats } = useShowtimeSeats(nextShowtime?.id);
+  const tiers = SEAT_TIERS.flatMap((tier) => {
+    const seat = nextSeats?.seats.find(({ seatType }) => seatType === tier.key);
+    return seat ? [{ ...tier, price: seat.priceVnd }] : [];
+  });
 
   const availableDates = useMemo(() => {
     const unique = new Set(allMovieShowtimes.map((s) => getDateKeyVN(s.startsAt)));
@@ -93,36 +122,6 @@ export function MovieDetailPage() {
     return null;
   }
 
-  const basePrice = Number(movie.basePrice) || 95000;
-  const passTiers = [
-    {
-      key: 'standard',
-      name: 'Ghế Thường',
-      price: basePrice,
-      icon: Armchair,
-      accent: 'border-white/[0.08] bg-[#11141C]',
-      iconClass: 'border border-white/10 bg-[#1A1E28] text-slate-300',
-      description: 'Vị trí tiêu chuẩn, góc nhìn rõ ràng toàn bộ màn hình chiếu',
-    },
-    {
-      key: 'vip',
-      name: 'Ghế VIP',
-      price: roundTo5000(basePrice * 1.25),
-      icon: Star,
-      accent: 'border-amber-400/25 bg-[#11141C]',
-      iconClass: 'border border-amber-400/20 bg-[#1A1E28] text-amber-300',
-      description: 'Hàng ghế trung tâm tầm nhìn đẹp, âm thanh vòm sống động',
-    },
-    {
-      key: 'couple',
-      name: 'Ghế Đôi (Couple)',
-      price: roundTo5000(basePrice * 2.1),
-      icon: Heart,
-      accent: 'border-rose-400/25 bg-[#11141C]',
-      iconClass: 'border border-rose-400/20 bg-[#1A1E28] text-rose-300',
-      description: 'Ghế đôi rộng rãi hàng sau cho 2 người, không áp dụng luật ghế lẻ',
-    },
-  ];
 
   return (
     <div className="space-y-8">
@@ -229,13 +228,6 @@ export function MovieDetailPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-sm text-slate-400 tabular-nums">
-                Giá vé từ{' '}
-                <strong className="font-mono text-lg font-medium text-[#EEF0F5]">
-                  {formatCurrencyVND(movie.basePrice)}
-                </strong>
-              </p>
-
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
@@ -262,35 +254,24 @@ export function MovieDetailPage() {
         </div>
       </section>
 
-      {/* Ticket Pass Tiers (reference VND pricing) */}
-      <ScrollReveal>
-        <section aria-labelledby="ticket-tiers-heading" className="space-y-4">
-          <div>
-            <h2 id="ticket-tiers-heading" className="text-lg font-semibold text-[#EEF0F5] sm:text-xl">
-              Hạng vé & bảng giá tham khảo (2D)
-            </h2>
-            <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-              Giá chính xác theo từng định dạng (2D/3D/IMAX) được tính tự động khi chọn ghế
-            </p>
-          </div>
+      {/* Seat prices of the next showtime */}
+      {tiers.length > 0 && (
+        <ScrollReveal>
+          <section aria-labelledby="ticket-tiers-heading" className="space-y-4">
+            <div>
+              <h2 id="ticket-tiers-heading" className="text-lg font-semibold text-[#EEF0F5] sm:text-xl">
+                Giá vé suất gần nhất
+              </h2>
+              <p className="mt-1 text-xs text-slate-400 sm:text-sm">
+                {[formatDateTimeVN(nextShowtime.startsAt), nextShowtime.format, nextShowtime.cinemaName].filter(Boolean).join(' · ')}.
+                Giá suất khác có thể thay đổi theo định dạng và ngày chiếu, xem ở bước chọn ghế.
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {passTiers.map(({ key, name, price, icon: Icon, accent, iconClass, description }) => {
-              const isTierSelected = selectedTier === key;
-              return (
-                <m.button
-                  key={key}
-                  type="button"
-                  aria-pressed={isTierSelected}
-                  onClick={() => setSelectedTier((prev) => (prev === key ? null : key))}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.99 }}
-                  transition={{ duration: 0.16, ease: CINEMA_EASE }}
-                  className={`flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 ${accent} ${
-                    isTierSelected ? 'border-rose-500/80 bg-[#181C26]' : 'hover:border-white/25'
-                  }`}
-                >
-                  <div className="flex w-full items-start justify-between gap-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {tiers.map(({ key, name, price, icon: Icon, accent, iconClass, description }) => (
+                <div key={key} className={`flex flex-col justify-between rounded-2xl border bg-[#11141C] p-4 ${accent}`}>
+                  <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
                       <h3 className="text-base font-semibold text-[#EEF0F5]">{name}</h3>
                       <p className="text-xs leading-relaxed text-slate-400">{description}</p>
@@ -299,18 +280,15 @@ export function MovieDetailPage() {
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                   </div>
-                  <div className="mt-4 flex w-full items-baseline justify-between border-t border-dashed border-white/12 pt-3">
-                    <span className="text-xs text-slate-400">Tham khảo</span>
-                    <span className="font-mono text-lg font-medium text-[#EEF0F5] tabular-nums">
-                      {formatCurrencyVND(price)}
-                    </span>
-                  </div>
-                </m.button>
-              );
-            })}
-          </div>
-        </section>
-      </ScrollReveal>
+                  <p className="mt-4 border-t border-dashed border-white/12 pt-3 text-right font-mono text-lg font-medium text-[#EEF0F5] tabular-nums">
+                    {formatCurrencyVND(price)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        </ScrollReveal>
+      )}
 
       {/* Showtimes filter & list */}
       <ScrollReveal delay={0.04}>

@@ -85,9 +85,9 @@ export function MovieCard({ movie }) {
             </span>
           </div>
 
-          <p className="font-mono text-sm font-medium text-[#EEF0F5] tabular-nums">
-            Từ {formatCurrencyVND(movie.basePrice)}
-          </p>
+          {movie.minPriceVnd && (
+            <p className="font-mono text-sm font-medium text-[#EEF0F5] tabular-nums">Từ {formatCurrencyVND(movie.minPriceVnd)}</p>
+          )}
         </CardContent>
 
         <CardFooter className="p-4 pt-0">

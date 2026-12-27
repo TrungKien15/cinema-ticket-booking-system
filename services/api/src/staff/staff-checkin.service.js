@@ -1,4 +1,4 @@
-import { ROLES, staffCheckInResultSchema } from '@cinema/shared';
+import { ROLES, showtimeOpensAt, staffCheckInResultSchema } from '@cinema/shared';
 import { db } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
 import { verifyTicketVerificationToken } from '../bookings/ticket-token.js';
@@ -68,6 +68,12 @@ export async function checkInBooking({ bookingCode, verificationToken = null, st
     }
     if (booking.showtime_status === 'completed') {
       throw new AppError(409, 'SHOWTIME_COMPLETED', 'Suất chiếu của vé đã kết thúc.');
+    }
+
+    if (showtimeOpensAt(booking.starts_at) > new Date()) {
+      throw new AppError(409, 'CHECK_IN_TOO_EARLY', 'Chỉ soát vé trong vòng 60 phút trước giờ chiếu.', {
+        startsAt: toIso(booking.starts_at),
+      });
     }
 
     const seatRows = await trx('booking_seats')

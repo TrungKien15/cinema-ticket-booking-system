@@ -67,3 +67,16 @@ export async function createOnSaleShowtime(request) {
   }
   throw new Error('Could not find a free slot for a test showtime');
 }
+
+/**
+ * Adds a small room to the manager's cinema. A showtime that starts within the hour needs a room
+ * of its own: the seeded rooms may still be taken by an earlier run.
+ */
+export async function createRoom(request, name) {
+  const { user } = await apiGet(request, '/admin/context', await apiLogin(request, ACCOUNTS.manager));
+  const response = await request.post(`${API_URL}/admin/rooms`, {
+    headers: { Authorization: `Bearer ${await apiLogin(request, ACCOUNTS.admin)}` },
+    data: { cinemaId: user.cinemaId, name, format: '2D', totalRows: 4, totalCols: 6 },
+  });
+  expect(response.ok(), `create room: ${response.status()} ${await response.text()}`).toBeTruthy();
+}

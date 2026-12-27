@@ -23,6 +23,7 @@ let mutationError;
 beforeAll(() => { HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; });
 afterAll(() => { HTMLDialogElement.prototype.showModal = showModal; });
 beforeEach(() => {
+  vi.setSystemTime('2026-12-15T03:00:00Z');
   rows = [showtime]; mutationError = null;
   fetchMock.mockReset().mockImplementation(async (url, options) => {
     const parsed = new URL(url);
@@ -42,7 +43,7 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetchMock);
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function openPage(role = 'admin', path = '/admin/showtimes') {
   render(
@@ -107,6 +108,13 @@ describe('Showtime scheduling screen', () => {
     await waitFor(() => expect(screen.getByLabelText('Ngày chiếu')).toHaveValue('2026-12-20'));
   });
 
+  it('refuses a start time that has passed', async () => {
+    vi.setSystemTime('2026-12-20T12:30:00Z');
+    openPage(); await openForm(); await fillForm();
+    expect(await screen.findByText('Giờ bắt đầu phải ở tương lai.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, options]) => options.method === 'POST')).toBe(false);
+  });
+
   it('clears a selected room when changing cinema', async () => {
     openPage(); await openForm();
     fireEvent.change(screen.getByLabelText('Phòng chiếu'), { target: { value: id } });
@@ -132,6 +140,7 @@ describe('Showtime scheduling screen', () => {
   });
 
   it('requires confirmation before starting and then allows completion', async () => {
+    vi.setSystemTime('2026-12-20T12:00:00Z');
     openPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu chiếu Mai' }));
     expect(fetchMock.mock.calls.some(([, options]) => options.method === 'PATCH')).toBe(false);
@@ -143,6 +152,35 @@ describe('Showtime scheduling screen', () => {
     expect(await screen.findByText('Đã cập nhật suất chiếu. Đã hoàn tất.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bắt đầu chiếu Mai' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Xem đặt vé' })).not.toBeInTheDocument();
+  });
+
+  it.each(['on_sale', 'started'])('cancels a showtime that is %s after confirmation', async (status) => {
+    rows = [{ ...showtime, status }];
+    openPage('manager');
+    fireEvent.click(await screen.findByRole('button', { name: 'Hủy suất Mai' }));
+    expect(within(screen.getByRole('dialog', { name: 'Hủy suất chiếu' })).getByText(/không thể hoàn tác/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, options]) => options.method === 'PATCH')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
+    expect(await screen.findByText('Đã cập nhật suất chiếu. Đã hủy.')).toBeInTheDocument();
+    expect(JSON.parse(fetchMock.mock.calls.find(([, options]) => options.method === 'PATCH')[1].body)).toEqual({ status: 'cancelled' });
+    expect(screen.queryByRole('button', { name: 'Hủy suất Mai' })).not.toBeInTheDocument();
+  });
+
+  it('starts a showtime from 60 minutes before its time, with a warning until then', async () => {
+    openPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu chiếu Mai' }));
+    expect(screen.getByText(/^Chưa thể bắt đầu\. .*18:30/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+
+    vi.setSystemTime('2026-12-20T11:30:00Z');
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu chiếu Mai' }));
+    expect(screen.getByRole('button', { name: 'Xác nhận' })).toBeEnabled();
+    expect(screen.getByText(/^Chưa tới giờ chiếu/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    vi.setSystemTime('2026-12-20T12:31:00Z');
+    fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu chiếu Mai' }));
+    expect(screen.queryByText(/^Chưa tới giờ chiếu/)).not.toBeInTheDocument();
   });
 
   it('sends date and status filters and resets the page', async () => {

@@ -22,7 +22,7 @@ import {
   TICKET_STATUS_VARIANTS,
 } from './ticketQrUtils.js';
 
-export function TicketCard({ ticket }) {
+export function TicketCard({ ticket, showQr = true }) {
   const [copied, setCopied] = useState(false);
 
   const statusLabel = TICKET_STATUS_LABELS[ticket.status] || ticket.status || 'Đã xác nhận';
@@ -48,7 +48,7 @@ export function TicketCard({ ticket }) {
 
   return (
     <Card
-      data-ticket-printable="true"
+      data-ticket-printable={showQr || undefined}
       className="relative overflow-hidden rounded-2xl border-white/12 bg-[#11141C] text-[#EEF0F5] shadow-none print:break-inside-avoid print:border-slate-300 print:bg-white print:text-slate-900 print:shadow-none"
     >
       <div className="flex flex-col md:flex-row">
@@ -258,17 +258,19 @@ export function TicketCard({ ticket }) {
         </div>
 
         {/* Right pane: Perforated QR code stub */}
-        <div className="relative flex w-full shrink-0 flex-col justify-center border-t border-dashed border-white/15 bg-[#0B0D14] p-6 md:w-72 md:border-t-0 md:border-l print:border-slate-300 print:bg-slate-50/70">
-          <div
-            aria-hidden="true"
-            className="absolute -top-3 -left-3 hidden h-6 w-6 rounded-full border border-white/12 bg-[#090B11] md:block print:hidden"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute -bottom-3 -left-3 hidden h-6 w-6 rounded-full border border-white/12 bg-[#090B11] md:block print:hidden"
-          />
-          <QRCodeDisplay ticket={ticket} />
-        </div>
+        {showQr && (
+          <div className="relative flex w-full shrink-0 flex-col justify-center border-t border-dashed border-white/15 bg-[#0B0D14] p-6 md:w-72 md:border-t-0 md:border-l print:border-slate-300 print:bg-slate-50/70">
+            <div
+              aria-hidden="true"
+              className="absolute -top-3 -left-3 hidden h-6 w-6 rounded-full border border-white/12 bg-[#090B11] md:block print:hidden"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute -bottom-3 -left-3 hidden h-6 w-6 rounded-full border border-white/12 bg-[#090B11] md:block print:hidden"
+            />
+            <QRCodeDisplay ticket={ticket} />
+          </div>
+        )}
       </div>
     </Card>
   );

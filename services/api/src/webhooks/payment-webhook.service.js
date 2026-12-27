@@ -1,5 +1,6 @@
 import { sendTicketSchema } from '@cinema/shared';
 import { findBookingTicketForDelivery } from '../bookings/booking-lookup.service.js';
+import { cancelBookingOfCancelledShowtime } from '../bookings/booking-cancel.service.js';
 import { signTicketVerificationToken } from '../bookings/ticket-token.js';
 import { db } from '../config/db.js';
 import { env } from '../config/env.js';
@@ -53,7 +54,7 @@ export async function processPaymentWebhookEvent(event) {
     const booking = await trx('bookings')
       .where({ id: event.bookingId })
       .forUpdate()
-      .first('id', 'total_amount_vnd', 'status', 'payment_intent_id');
+      .first('id', 'showtime_id', 'total_amount_vnd', 'status', 'payment_intent_id');
 
     if (!booking) {
       throw new AppError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy đơn đặt vé cho sự kiện thanh toán');
@@ -91,6 +92,7 @@ export async function processPaymentWebhookEvent(event) {
         received: true,
         duplicate: false,
         shouldNotify: true,
+        showtimeId: booking.showtime_id,
       };
     }
 
@@ -109,7 +111,10 @@ export async function processPaymentWebhookEvent(event) {
   });
 
   if (result.shouldNotify) {
-    await notifyTicketIssued(event.bookingId);
+    // Read after the commit: a showtime cancelled later than this finds the confirmed ticket by itself.
+    const showtime = await db('showtimes').where({ id: result.showtimeId }).first('status');
+    if (showtime?.status === 'cancelled') void cancelBookingOfCancelledShowtime(event.bookingId);
+    else await notifyTicketIssued(event.bookingId);
   }
   if (result.reconciliationRequired && !result.duplicate) {
     logger.warn({ eventId: event.eventId, bookingId: event.bookingId }, 'Payment webhook requires reconciliation');

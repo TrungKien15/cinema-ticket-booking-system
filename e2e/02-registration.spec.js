@@ -64,8 +64,12 @@ test.describe.serial('registration', () => {
 
   test('customer resets a forgotten password from the emailed link', async ({ request }) => {
     const newPassword = `${account.password}-new`;
-    await page.goto('/login');
+    // The previous step left the customer signed in, and the login page sends signed-in visitors away.
+    await page.getByRole('button', { name: 'Đăng xuất' }).click();
+    await page.getByRole('banner').getByRole('link', { name: 'Đăng nhập', exact: true }).click();
     await page.getByRole('link', { name: 'Quên mật khẩu?' }).click();
+    // Both pages have an email field, so wait for the right one.
+    await expect(page.getByRole('heading', { name: 'Quên mật khẩu' })).toBeVisible();
     await page.getByLabel('Email').fill(account.email);
     await page.getByRole('button', { name: 'Gửi liên kết' }).click();
     await expect(page.getByRole('heading', { name: 'Kiểm tra email' })).toBeVisible();

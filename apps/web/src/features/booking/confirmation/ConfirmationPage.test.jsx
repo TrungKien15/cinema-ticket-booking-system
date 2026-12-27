@@ -71,6 +71,7 @@ describe('ConfirmationPage & E-Ticket QR (Ng3.3)', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     vi.clearAllMocks();
+    lookupBookingTicket.mockReset().mockRejectedValue(new ApiError('Offline', 0, 'REQUEST_FAILED'));
   });
 
   afterEach(() => {
@@ -93,7 +94,6 @@ describe('ConfirmationPage & E-Ticket QR (Ng3.3)', () => {
     expect(screen.getByText(/Combo Bắp Phô Mai × 1/)).toBeInTheDocument();
     expect(screen.getAllByText('nguyen@example.com').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/305\.000\s*[đ₫]/)).toBeInTheDocument();
-    expect(lookupBookingTicket).not.toHaveBeenCalled();
   });
 
   it('renders accessible inline SVG QR code inside printable TicketCard wrapper', () => {
@@ -238,6 +238,24 @@ describe('ConfirmationPage & E-Ticket QR (Ng3.3)', () => {
 
     expect(await screen.findByText('Không thể tải thông tin vé điện tử')).toBeInTheDocument();
     expect(screen.getByText('Không tìm thấy vé theo mã đặt chỗ.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['cancelled', {}, 'Vé đã hủy'],
+    ['expired', {}, 'Đơn đặt vé đã hết hạn'],
+    ['checked_in', {}, 'Vé đã được soát'],
+    ['pending', {}, 'Đang chờ xác nhận thanh toán'],
+    ['confirmed', { showtimeCancelled: true }, 'Vé không còn sử dụng được'],
+  ])('does not present a %s ticket as usable', async (status, extra, title) => {
+    // The snapshot saved in this tab still says that the ticket is fine.
+    const snapshot = buildSampleSnapshot({ status: 'confirmed' });
+    lookupBookingTicket.mockResolvedValue({ status, paidAt: snapshot.paidAt, showtimeCancelled: false, ...extra });
+    renderConfirmationRoute({ pathname: `/booking/confirmation/${snapshot.bookingCode}`, state: { booking: snapshot } });
+
+    expect(await screen.findByRole('heading', { name: title })).toBeInTheDocument();
+    expect(screen.queryByText('Đặt vé thành công!')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /Mã QR/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/đã được gửi tới email/)).not.toBeInTheDocument();
   });
 
   it('syncs a pending local snapshot to confirmed via lookupBookingTicket and updates sessionStorage', async () => {

@@ -14,7 +14,7 @@ const TABS = [
  * and `endSession(state)` to sign out and hand `state` to the login page this layout redirects to.
  */
 export function AccountLayout() {
-  const { status, accessToken, signOut } = useAuth();
+  const { status, accessToken, userId, signOut } = useAuth();
   const { pathname } = useLocation();
   const [loginState, setLoginState] = useState(null);
 
@@ -47,7 +47,7 @@ export function AccountLayout() {
           ))}
         </nav>
       </div>
-      <Outlet context={{ accessToken, endSession }} />
+      <Outlet context={{ accessToken, userId, endSession }} />
     </div>
   );
 }

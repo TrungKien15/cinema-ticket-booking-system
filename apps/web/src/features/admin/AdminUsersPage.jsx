@@ -122,7 +122,7 @@ function UsersTable({ self, cinemas, accessToken }) {
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
   const users = useQuery({
-    queryKey: ['admin-users', accessToken, params], retry: false, gcTime: 0, staleTime: 0,
+    queryKey: ['admin-users', self.id, params], retry: false, gcTime: 0, staleTime: 0,
     queryFn: ({ signal }) => readAdminUsers(params, accessToken, signal),
   });
 

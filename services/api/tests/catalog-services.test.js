@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildPaginationMeta,
   buildRoomSeats,
@@ -190,6 +190,9 @@ describe('Movies Service Unit Tests', () => {
 });
 
 describe('Showtimes Service Unit Tests', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T03:00:00Z') }); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('lists showtimes, computes seat pricing/availability, and prevents room overlap', async () => {
     const showtimeRow = {
       id: SHOWTIME_1,
@@ -210,19 +213,21 @@ describe('Showtimes Service Unit Tests', () => {
       movie_age_rating: 'T18',
     };
 
-    // getShowtimeSeats flow: getShowtimeById -> stats -> [roomSeats, activeBookingSeats, pricingRows]
+    // getShowtimeSeats flow: getShowtimeById -> stats -> lowest price -> [roomSeats, activeBookingSeats, pricingRows]
     queueResults([
       showtimeRow,
       [{ room_id: ROOM_1, total: '2' }],
       [{ showtime_id: SHOWTIME_1, occupied: '1' }],
+      [],
+      [{ room_id: ROOM_1, seat_type: 'standard' }],
       [
         { id: 's1', row_label: 'A', seat_number: 1, seat_code: 'A1', seat_type: 'standard' },
         { id: 's2', row_label: 'C', seat_number: 1, seat_code: 'C1', seat_type: 'vip' },
       ],
       [{ seat_id: 's2', status: 'held', booking_code: 'HOLD-123' }],
       [
-        { seat_type: 'standard', price_vnd: 95000 },
-        { seat_type: 'vip', price_vnd: 120000 },
+        { format: '2D', day_type: 'weekend', seat_type: 'standard', price_vnd: 95000 },
+        { format: '2D', day_type: 'weekend', seat_type: 'vip', price_vnd: 120000 },
       ],
     ]);
 

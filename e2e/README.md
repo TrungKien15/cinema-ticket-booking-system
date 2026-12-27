@@ -9,7 +9,7 @@ in Chromium against the real APIs, database and Mailpit, so they run on the Dock
 | `02-registration.spec.js` | Register → verify the email from Mailpit → sign in → profile and booking history → reset a forgotten password |
 | `03-customer-booking.spec.js` | Signed-in customer: find movie → showtime → seats → combo → pay → e-ticket and email → history → cancel |
 | `04-guest-booking.spec.js` | Guest: book and pay without an account → e-ticket email → look the ticket up by code → cancel it |
-| `05-showtime-operations.spec.js` | Manager schedules a showtime → customer books → staff finds the guest and checks in → started → completed → revenue by day |
+| `05-showtime-operations.spec.js` | Manager schedules a showtime → customer books → staff finds the guest and checks in → started → completed → revenue by day; the cinema cancels a showtime → the ticket is refunded by email |
 | `06-user-management.spec.js` | Not one of the five flows (§2.1): admin locks and unlocks an account, then makes it staff of a cinema |
 
 Steps that the product cannot do yet are marked `test.fixme` with the missing API in the test body.

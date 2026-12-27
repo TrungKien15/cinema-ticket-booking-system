@@ -1,33 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { loadPricingRules, seatPriceVnd } from '../catalog/pricing.js';
 import { db } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
 
 export const HOLD_TTL_MS = 10 * 60 * 1000; // 10 minutes (K2.3)
 
-const SEAT_MULTIPLIERS = {
-  standard: 1,
-  vip: 1.25,
-  couple: 2.1,
-};
-
 function generateBookingCode() {
   return `CIN${randomBytes(4).toString('hex').toUpperCase()}`;
-}
-
-function getDayTypeVN(date) {
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    weekday: 'short',
-  }).format(new Date(date));
-  return weekday === 'Sat' || weekday === 'Sun' ? 'weekend' : 'weekday';
-}
-
-function computeSeatPrice(seatType, basePriceVnd, priceBySeatType) {
-  if (priceBySeatType.has(seatType)) {
-    return priceBySeatType.get(seatType);
-  }
-  const multiplier = SEAT_MULTIPLIERS[seatType] ?? 1;
-  return Math.round((basePriceVnd * multiplier) / 5000) * 5000;
 }
 
 async function releaseExpiredShowtimeHolds(trx, showtimeId, now) {
@@ -66,24 +45,20 @@ export async function holdSeats({ showtimeId, seatIds, holdToken = null, userId 
     throw new AppError(409, 'SHOWTIME_UNAVAILABLE', 'Suất chiếu không còn mở bán');
   }
 
-  const dayType = getDayTypeVN(showtime.starts_at);
-  const [seats, pricingRows] = await Promise.all([
+  const [seats, pricingRules] = await Promise.all([
     db('seats')
       .where({ room_id: showtime.room_id, is_active: true })
       .whereIn('id', uniqueSeatIds)
       .select('id', 'seat_code', 'seat_type'),
-    db('pricing_rules')
-      .where({ format: showtime.format, day_type: dayType, is_active: true })
-      .select('seat_type', 'price_vnd'),
+    loadPricingRules(showtime.format),
   ]);
 
   if (seats.length !== uniqueSeatIds.length) {
     throw new AppError(400, 'INVALID_SEATS', 'Một hoặc nhiều ghế không tồn tại trong phòng chiếu');
   }
 
-  const priceBySeatType = new Map(pricingRows.map((r) => [r.seat_type, r.price_vnd]));
   const totalSeatAmountVnd = seats.reduce(
-    (sum, s) => sum + computeSeatPrice(s.seat_type, showtime.base_price_vnd, priceBySeatType),
+    (sum, s) => sum + seatPriceVnd(pricingRules, showtime, s.seat_type),
     0
   );
 
@@ -141,7 +116,7 @@ export async function holdSeats({ showtimeId, seatIds, holdToken = null, userId 
           seat_id: seat.id,
           seat_code: seat.seat_code,
           seat_type: seat.seat_type,
-          price_vnd: computeSeatPrice(seat.seat_type, showtime.base_price_vnd, priceBySeatType),
+          price_vnd: seatPriceVnd(pricingRules, showtime, seat.seat_type),
           status: 'held',
         }))
       );

@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getDateKeyVN, getTimeSlotVN } from '@/lib/utils';
-import { apiRequest, ApiError, USE_MOCK } from './client';
+import { apiRequest, apiRequestAll, ApiError, USE_MOCK } from './client';
 import mockCinemas from './__mocks__/cinemas.json';
 import mockMovies from './__mocks__/movies.json';
 import mockSeatsData from './__mocks__/seats.json';
@@ -109,8 +109,7 @@ export async function getCinemas() {
   }
 
   try {
-    const res = await apiRequest('/cinemas');
-    return res?.data ?? res;
+    return await apiRequestAll('/cinemas');
   } catch (err) {
     if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
       return mockCinemas;
@@ -125,16 +124,12 @@ export async function getShowtimes(filters = {}) {
   }
 
   try {
-    const params = new URLSearchParams();
-    if (filters.movieId) params.set('movieId', filters.movieId);
-    if (filters.cinemaId && filters.cinemaId !== 'all') params.set('cinemaId', filters.cinemaId);
-    if (filters.date && filters.date !== 'all') params.set('date', filters.date);
-    if (filters.format && filters.format !== 'all') params.set('format', filters.format);
-    if (filters.slot && filters.slot !== 'all') params.set('slot', filters.slot);
-    const qs = params.toString();
-    const res = await apiRequest(`/showtimes${qs ? `?${qs}` : ''}`);
-    const list = res?.data ?? res;
-    return Array.isArray(list) ? list.map(normalizeShowtime) : [];
+    const params = Object.fromEntries(
+      ['movieId', 'cinemaId', 'date', 'format', 'slot']
+        .map((name) => [name, filters[name]])
+        .filter(([, value]) => value && value !== 'all')
+    );
+    return (await apiRequestAll('/showtimes', params)).map(normalizeShowtime);
   } catch (err) {
     if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK !== 'false') {
       return filterMockShowtimes(filters);

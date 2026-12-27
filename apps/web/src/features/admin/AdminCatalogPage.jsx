@@ -40,7 +40,7 @@ function CatalogTable({ resource, config }) {
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
   const canEdit = user.role === 'admin';
-  const key = ['admin-catalog', accessToken, resource];
+  const key = ['admin-catalog', user.id, resource];
   const result = useQuery({
     queryKey: [...key, params], retry: false, gcTime: 0,
     queryFn: async ({ signal }) => {

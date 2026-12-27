@@ -1,5 +1,6 @@
 import { db } from '../config/db.js';
 import { AppError } from '../utils/errors.js';
+import { getLowestPrices } from './pricing.js';
 import { buildPaginationMeta, isUuid, slugify } from './seat-layout.js';
 
 const ALLOWED_SORT_COLUMNS = {
@@ -34,7 +35,7 @@ function formatDateOnly(value) {
   return String(value).slice(0, 10);
 }
 
-function mapMovieRow(row, genres = [], formats = []) {
+function mapMovieRow(row, genres = [], formats = [], minPriceVnd = null) {
   return {
     id: row.id,
     title: row.title,
@@ -50,6 +51,8 @@ function mapMovieRow(row, genres = [], formats = []) {
     status: row.status,
     genres,
     formats: formats.length > 0 ? formats : ['2D'],
+    // The cheapest seat among the showtimes on sale; null when there is none.
+    minPriceVnd,
   };
 }
 
@@ -57,7 +60,7 @@ async function attachMovieRelations(movieRows) {
   if (movieRows.length === 0) return [];
   const movieIds = movieRows.map((m) => m.id);
 
-  const [genreRows, formatRows] = await Promise.all([
+  const [genreRows, formatRows, upcomingShowtimes] = await Promise.all([
     db('movie_genres as mg')
       .join('genres as g', 'g.id', 'mg.genre_id')
       .whereIn('mg.movie_id', movieIds)
@@ -67,7 +70,19 @@ async function attachMovieRelations(movieRows) {
       .where('status', 'on_sale')
       .distinct('movie_id', 'format')
       .select('movie_id', 'format'),
+    db('showtimes')
+      .whereIn('movie_id', movieIds)
+      .where('status', 'on_sale')
+      .where('starts_at', '>', db.fn.now())
+      .select('id', 'movie_id', 'room_id', 'format', 'starts_at', 'base_price_vnd'),
   ]);
+
+  const lowestPrices = await getLowestPrices(upcomingShowtimes);
+  const priceByMovie = new Map();
+  for (const row of upcomingShowtimes) {
+    const price = lowestPrices.get(row.id);
+    if (price !== null && price < (priceByMovie.get(row.movie_id) ?? Infinity)) priceByMovie.set(row.movie_id, price);
+  }
 
   const genresByMovie = new Map();
   for (const row of genreRows) {
@@ -84,7 +99,7 @@ async function attachMovieRelations(movieRows) {
   }
 
   return movieRows.map((row) =>
-    mapMovieRow(row, genresByMovie.get(row.id) ?? [], formatsByMovie.get(row.id) ?? [])
+    mapMovieRow(row, genresByMovie.get(row.id) ?? [], formatsByMovie.get(row.id) ?? [], priceByMovie.get(row.id))
   );
 }
 

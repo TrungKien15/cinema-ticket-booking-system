@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router';
-import { Film, LogOut, Menu, Search, Ticket, User, X } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router';
+import { Briefcase, Film, LogOut, Menu, Search, Ticket, User, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SearchAutocomplete } from '@/features/movies/SearchAutocomplete';
+import { workspaceFor } from '@/features/auth/workspace';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -11,14 +12,25 @@ const NAV_ITEMS = [
   { to: '/lookup', label: 'Tra cứu vé', icon: Ticket },
 ];
 
-function HeaderAccount({ isSignedIn, compact = false, signingOut = false, onSignOut, onClick }) {
+function HeaderAccount({ isSignedIn, role, compact = false, signingOut = false, onSignOut, onClick }) {
   const className = cn(
     'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-white/12 bg-[#1A1E28] px-3 font-medium text-slate-100 transition-colors hover:bg-[#232836] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#090B11]',
     compact ? 'h-9 text-sm' : 'h-10 w-full text-sm'
   );
 
+  const location = useLocation();
+  const workspace = workspaceFor(role);
+  // Lets the login page bring the visitor back, above all to a booking in progress.
+  const loginState = location.pathname === '/login' ? location.state : { returnTo: location.pathname + location.search };
+
   return isSignedIn ? (
     <div className={cn('flex gap-2', !compact && 'flex-col')}>
+      {workspace && (
+        <Link to={workspace.to} onClick={onClick} className={className}>
+          <Briefcase className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+          <span>{workspace.label}</span>
+        </Link>
+      )}
       <Link to="/account" onClick={onClick} className={className}>
         <User className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
         {/* The compact header only has room for the labels on wider screens. */}
@@ -35,14 +47,14 @@ function HeaderAccount({ isSignedIn, compact = false, signingOut = false, onSign
       </button>
     </div>
   ) : (
-    <Link to="/login" onClick={onClick} className={className}>
+    <Link to="/login" state={loginState} onClick={onClick} className={className}>
       <User className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
       <span>Đăng nhập</span>
     </Link>
   );
 }
 
-export function Header({ isSignedIn = false, onSignOut }) {
+export function Header({ isSignedIn = false, role = null, onSignOut }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -123,6 +135,7 @@ export function Header({ isSignedIn = false, onSignOut }) {
           <div className="hidden md:block">
             <HeaderAccount
               isSignedIn={isSignedIn}
+              role={role}
               compact
               signingOut={signingOut}
               onSignOut={handleSignOut}
@@ -189,6 +202,7 @@ export function Header({ isSignedIn = false, onSignOut }) {
           <div className="border-t border-white/[0.08] pt-2">
             <HeaderAccount
               isSignedIn={isSignedIn}
+              role={role}
               signingOut={signingOut}
               onSignOut={handleSignOut}
               onClick={() => setMobileMenuOpen(false)}

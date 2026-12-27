@@ -165,6 +165,10 @@ const { state, mockDb, findBookingTicketForDelivery } = vi.hoisted(() => {
 });
 
 vi.mock('../src/config/db.js', () => ({ db: mockDb }));
+vi.mock('../src/bookings/booking-cancel.service.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  cancelBookingOfCancelledShowtime: vi.fn(async () => {}),
+}));
 vi.mock('../src/bookings/booking-lookup.service.js', async (importOriginal) => ({
   ...await importOriginal(),
   findBookingTicketForDelivery,
@@ -333,6 +337,20 @@ describe('Payment Webhook Security, Idempotency & Server-to-Server Auth (K2.4)',
     } finally {
       notify.mockRestore();
     }
+  });
+
+  it('refunds instead of issuing a ticket when the showtime was cancelled during payment', async () => {
+    state.showtime.status = 'cancelled';
+    const { cancelBookingOfCancelledShowtime } = await import('../src/bookings/booking-cancel.service.js');
+    findBookingTicketForDelivery.mockClear();
+    const res = await sendSignedWebhook({
+      eventId: EVENT_ID, eventType: 'payment.succeeded', bookingId: BOOKING_ID, transactionCode: TX_CODE,
+      amountVnd: 190000, method: 'card', occurredAt: new Date().toISOString(),
+    });
+    expect(res.status).toBe(200);
+    expect(state.bookings[0].status).toBe('confirmed');
+    expect(cancelBookingOfCancelledShowtime).toHaveBeenCalledExactlyOnceWith(BOOKING_ID);
+    expect(findBookingTicketForDelivery).not.toHaveBeenCalled();
   });
 
   it.each(['expired', 'pending'])('records late payment for a %s booking whose seats were released', async (status) => {

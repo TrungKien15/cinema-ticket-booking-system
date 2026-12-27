@@ -7,7 +7,7 @@ import { Footer } from './Footer';
 export function RootLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, signOut } = useAuth();
+  const { isAuthenticated, role, signOut } = useAuth();
 
   const handleSignOut = async () => {
     await signOut();
@@ -21,7 +21,7 @@ export function RootLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#090B11] text-[#EEF0F5] print:bg-white print:bg-none print:text-slate-900">
-      <Header isSignedIn={isAuthenticated} onSignOut={handleSignOut} />
+      <Header isSignedIn={isAuthenticated} role={role} onSignOut={handleSignOut} />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <Outlet />
       </main>

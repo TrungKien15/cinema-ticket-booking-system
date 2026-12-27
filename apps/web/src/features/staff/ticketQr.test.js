@@ -28,6 +28,7 @@ describe('checkInErrorMessage', () => {
   it('explains each refusal from the API in Vietnamese', () => {
     expect(checkInErrorMessage({ status: 409, code: 'ALREADY_CHECKED_IN' })).toBe('Vé này đã được soát trước đó.');
     expect(checkInErrorMessage({ status: 409, code: 'SHOWTIME_CANCELLED' })).toBe('Suất chiếu của vé đã bị hủy.');
+    expect(checkInErrorMessage({ status: 409, code: 'CHECK_IN_TOO_EARLY' })).toMatch('60 phút trước giờ chiếu');
     expect(checkInErrorMessage({ status: 401 })).toMatch('đăng nhập lại');
     expect(checkInErrorMessage({ status: 403, code: 'FORBIDDEN' })).toMatch('không có quyền');
     expect(checkInErrorMessage({ status: 429 })).toMatch('quá nhanh');

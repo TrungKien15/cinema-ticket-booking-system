@@ -79,8 +79,30 @@ describe.skipIf(!process.env.SCHEDULING_DATABASE_TEST_URL)('Showtime scheduling 
     expect(hold.body.success).toBe(true);
   });
 
-  it('enforces forward lifecycle and removes started shows from on-sale listings', async () => {
+  it('refuses a start time in the past, and starting more than 60 minutes early', async () => {
+    expect((await create({ ...data, startsAt: new Date(Date.now() - 60_000).toISOString() })).body.error.code).toBe('SHOWTIME_IN_PAST');
     const created = await create();
+    expect((await update(created.body.data.id, 'started')).body.error.code).toBe('SHOWTIME_TOO_EARLY');
+  });
+
+  it('charges the holiday price and lists the lowest price', async () => {
+    const nextYear = new Date().getUTCFullYear() + 1;
+    const name = `Holiday ${movieId}`;
+    await db('pricing_rules').where({ format: '2D', seat_type: 'standard', day_type: 'holiday' }).del();
+    await db('pricing_rules').insert({ name, format: '2D', seat_type: 'standard', day_type: 'holiday', price_vnd: 133000 });
+    try {
+      const created = await create({ ...data, startsAt: `${nextYear}-09-02T19:00:00+07:00` });
+      expect(created.body.data.minPriceVnd).toBe(133000);
+      const seats = await request(app).get(`/api/v1/showtimes/${created.body.data.id}/seats`);
+      expect(seats.body.data.seats[0].priceVnd).toBe(133000);
+      const hold = await request(app).post('/api/v1/bookings/hold').send({ showtimeId: created.body.data.id, seatIds: [seatId] });
+      expect(hold.body.data.totalSeatAmountVnd).toBe(133000);
+      expect((await request(app).get(`/api/v1/movies/${movieId}`)).body.data.minPriceVnd).toBe(133000);
+    } finally { await db('pricing_rules').where({ name }).del(); }
+  });
+
+  it('enforces forward lifecycle and removes started shows from on-sale listings', async () => {
+    const created = await create({ ...data, startsAt: new Date(Date.now() + 30 * 60_000).toISOString() });
     const id = created.body.data.id;
     expect((await update(id, 'completed')).status).toBe(409);
     expect((await update(id, 'started')).body.data.status).toBe('started');

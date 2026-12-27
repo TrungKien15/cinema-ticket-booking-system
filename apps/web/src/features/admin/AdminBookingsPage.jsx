@@ -53,7 +53,7 @@ export function AdminBookingsPage() {
   const invalidRange = Boolean(from && to && from > to);
 
   const bookings = useQuery({
-    queryKey: ['admin-bookings', accessToken, params], retry: false, gcTime: 0, staleTime: 0,
+    queryKey: ['admin-bookings', user.id, params], retry: false, gcTime: 0, staleTime: 0,
     queryFn: ({ signal }) => readAdminBookings(params, accessToken, signal),
     enabled: !invalidRange,
   });

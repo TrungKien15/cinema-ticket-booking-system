@@ -43,6 +43,11 @@ export function Footer() {
                   Cổng quản trị rạp
                 </Link>
               </li>
+              <li>
+                <Link to="/staff/check-in" className="text-slate-400 transition-colors hover:text-[#EEF0F5]">
+                  Cổng nhân viên soát vé
+                </Link>
+              </li>
             </ul>
           </div>
 

@@ -120,6 +120,23 @@ describe('AuthProvider', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the session in place while the token is being replaced', async () => {
+    vi.useFakeTimers();
+    const currentAccessToken = tokenWithExpiry(Date.now() + 900_000);
+    let finishRefresh;
+    fetchMock.mockResolvedValueOnce(reply(currentAccessToken));
+    fetchMock.mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = resolve; }));
+    await act(async () => { renderSession(); });
+
+    // Shortly before the token expires, so that requests made meanwhile are still accepted.
+    await act(async () => { await vi.advanceTimersByTimeAsync(870_000); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sessionStatus()).toHaveTextContent(`authenticated:true:${currentAccessToken}`);
+
+    await act(async () => finishRefresh(reply('rotated-access-token')));
+    expect(sessionStatus()).toHaveTextContent('authenticated:true:rotated-access-token');
+  });
+
   it('clears the expired session when rotation fails', async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValueOnce(reply(tokenWithExpiry(Date.now() + 5_000)));

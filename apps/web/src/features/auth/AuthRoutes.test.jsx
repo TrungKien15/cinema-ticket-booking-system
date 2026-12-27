@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { router } from '@/routes';
@@ -96,6 +96,35 @@ describe('Authentication routes', () => {
     expect(refreshMock).toHaveBeenCalledTimes(1);
     expect(localStorage.length).toBe(0);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  const sessionFor = (role) => `header.${btoa(JSON.stringify({ sub: 'user-1', role }))}.signature`;
+
+  it.each([
+    ['admin', '/admin', 'Quản trị'],
+    ['manager', '/admin', 'Quản trị'],
+    ['staff', '/staff/check-in', 'Soát vé'],
+  ])('sends %s to %s after signing in, and links there from the header', async (role, path, label) => {
+    fetchMock.mockResolvedValue(reply(200, { success: true, data: { accessToken: sessionFor(role) } }));
+    const form = await openPage('/login');
+    fillLogin(form);
+    fireEvent.click(form.getByRole('button', { name: 'Đăng nhập' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+
+    await act(() => router.navigate('/lookup'));
+    expect(await screen.findByRole('link', { name: label })).toHaveAttribute('href', path);
+  });
+
+  it('brings a customer back to the page where they chose to sign in', async () => {
+    fetchMock.mockResolvedValue(reply(200, { success: true, data: { accessToken: sessionFor('customer') } }));
+    await openPage('/lookup');
+    fireEvent.click(await screen.findByRole('link', { name: 'Đăng nhập' }));
+    const form = within(screen.getByRole('main'));
+    await form.findByRole('heading', { name: 'Đăng nhập' });
+    fillLogin(form);
+    fireEvent.click(form.getByRole('button', { name: 'Đăng nhập' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/lookup'));
+    expect(screen.queryByRole('link', { name: /Quản trị|Soát vé/ })).not.toBeInTheDocument();
   });
 
   it('reports rejected credentials and enables retry', async () => {
