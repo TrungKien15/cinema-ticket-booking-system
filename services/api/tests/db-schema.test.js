@@ -6,6 +6,7 @@ import * as m3 from '../src/db/migrations/202612020003_create_movies_and_showtim
 import * as m4 from '../src/db/migrations/202612020004_create_concessions_and_bookings.js';
 import * as m5 from '../src/db/migrations/202612110001_add_seat_holds_and_webhook_events.js';
 import { buildRoomSeats, seed } from '../src/db/seeds/01_initial_core_data.js';
+import { seedIfEmpty } from '../scripts/seed-if-empty.js';
 
 function createChainableColumnMock() {
   const chain = new Proxy(
@@ -167,5 +168,21 @@ describe('Core DB Seeds & Seat Layout Helper', () => {
     expect(insertedData.showtimes).toHaveLength(4);
     expect(insertedData.pricing_rules.every((r) => r.price_vnd > 0)).toBe(true);
     expect(insertedData.concessions).toHaveLength(2);
+  });
+
+  it('seedIfEmpty seeds only when cinemas and users are empty', async () => {
+    const emptyKnex = Object.assign(
+      () => ({ first: vi.fn(async () => undefined) }),
+      { seed: { run: vi.fn(async () => []) } }
+    );
+    await expect(seedIfEmpty(emptyKnex)).resolves.toEqual({ seeded: true });
+    expect(emptyKnex.seed.run).toHaveBeenCalledTimes(1);
+
+    const populatedKnex = Object.assign(
+      (table) => ({ first: vi.fn(async () => (table === 'users' ? { id: 'u1' } : undefined)) }),
+      { seed: { run: vi.fn(async () => []) } }
+    );
+    await expect(seedIfEmpty(populatedKnex)).resolves.toEqual({ seeded: false });
+    expect(populatedKnex.seed.run).not.toHaveBeenCalled();
   });
 });

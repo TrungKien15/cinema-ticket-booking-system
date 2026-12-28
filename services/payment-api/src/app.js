@@ -1,4 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -164,6 +165,7 @@ export function createApp({ serviceTokenPublicKey = env.PAYMENT_SERVICE_TOKEN_PU
   const app = express();
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
+  app.use(compression());
   app.use(pinoHttp({
     logger,
     autoLogging: env.NODE_ENV !== 'test',
