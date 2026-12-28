@@ -74,3 +74,8 @@ Có thể tùy chỉnh số lượng vé và độ song song qua biến môi tr�
 `BATCH_COUNT=30 BATCH_CONCURRENCY=5 MAILPIT_HTTP_URL=http://127.0.0.1:8025`.
 Sau khi chạy xong, mở [Mailpit](http://localhost:8025) để kiểm tra hộp thư, ảnh QR
 nhúng trực tiếp trong email và chụp ảnh minh chứng cho báo cáo đồ án.
+
+## Đặc tả OpenAPI & Kiểm thử
+
+- Đặc tả OpenAPI 3.1 sinh tự động từ schema `@cinema/shared` tại `GET /openapi.json`.
+- Chạy unit & integration tests: `npm test --workspace=@cinema/notification-api` (hoặc `npm run test:coverage --workspace=@cinema/notification-api`).

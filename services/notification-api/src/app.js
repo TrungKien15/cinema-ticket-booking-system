@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -12,11 +13,13 @@ import { ticketRoutes } from './tickets/send-ticket.routes.js';
 import { verificationRoutes } from './verification/verify-email.routes.js';
 import { cancellationRoutes } from './cancellations/send-cancellation.routes.js';
 import { passwordResetRoutes } from './password-reset/reset-password.routes.js';
+import { openApiDocument } from './openapi.js';
 
 export const app = express();
 app.set('trust proxy', env.TRUST_PROXY);
 
 app.use(helmet());
+app.use(compression());
 
 const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
 app.use(
@@ -62,6 +65,10 @@ app.get('/health', (req, res) => {
     service: 'notification-api',
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get('/openapi.json', (_req, res) => {
+  res.status(200).json(openApiDocument);
 });
 
 app.use('/api/v1/notifications', ticketRoutes, verificationRoutes, cancellationRoutes, passwordResetRoutes);

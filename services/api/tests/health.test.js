@@ -16,4 +16,10 @@ describe('API Service - Health & 404 Check', () => {
     expect(res.body.success).toBe(false);
     expect(res.body.error.code).toBe('NOT_FOUND');
   });
+
+  it('compresses large JSON responses such as /openapi.json when client accepts gzip', async () => {
+    const res = await request(app).get('/openapi.json').set('Accept-Encoding', 'gzip');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-encoding']).toBe('gzip');
+  });
 });
