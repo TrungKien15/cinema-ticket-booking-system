@@ -12,7 +12,6 @@ in Chromium against the real APIs, database and Mailpit, so they run on the Dock
 | `05-showtime-operations.spec.js` | Manager schedules a showtime → customer books → staff finds the guest and checks in → started → completed → revenue by day; the cinema cancels a showtime → the ticket is refunded by email |
 | `06-user-management.spec.js` | Not one of the five flows (§2.1): admin locks and unlocks an account, then makes it staff of a cinema |
 
-Steps that the product cannot do yet are marked `test.fixme` with the missing API in the test body.
 Every run creates its own cinema, room, movie, showtimes and accounts, so the suite can run again
 on the same database.
 

@@ -19,15 +19,15 @@ Dịch vụ backend chính của hệ thống **Cinema Ticket Booking System** c
 - `GET /health` — Kiểm tra tình trạng dịch vụ.
 - `GET /openapi.json` & `GET /api/docs` — Đặc tả OpenAPI 3.1 và Swagger UI.
 - `GET /share/movies/:id` — Trang SSR Open Graph cho liên kết chia sẻ phim.
-- **Auth (`/api/v1/auth`):** `POST /register`, `POST /verify-email`, `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`, `POST /change-password`.
+- **Auth (`/api/v1/auth`):** `POST /register`, `POST /verify-email`, `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`, `PATCH /me`, `POST /forgot-password`, `POST /reset-password`, `POST /change-password`.
 - **Cinemas & Rooms (`/api/v1`):**
   - `GET /cinemas`, `GET /cinemas/:cinemaId`, `POST /cinemas` (Admin), `PATCH /cinemas/:cinemaId` (Admin)
   - `GET /cinemas/:cinemaId/rooms`, `POST /cinemas/:cinemaId/rooms` (Admin), `GET /rooms/:roomId/seats`, `PUT /rooms/:roomId/seats` (Admin)
 - **Movies & Genres (`/api/v1`):** `GET /genres`, `GET /movies`, `GET /movies/search`, `GET /movies/:movieIdOrSlug`, `POST /movies` (Admin), `PATCH /movies/:movieId` (Admin)
 - **Showtimes & Combos (`/api/v1`):** `GET /showtimes`, `GET /showtimes/:showtimeId`, `GET /showtimes/:showtimeId/seats`, `GET /combos`, `POST /showtimes` (Admin/Manager), `PATCH /showtimes/:showtimeId` (Admin/Manager)
-- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /` (checkout + tạo Payment Intent Ed25519), `GET /:bookingId`, `POST /:bookingId/pay` (giả lập thanh toán S2S), `POST /:bookingId/cancel` (hủy vé & hoàn tiền), `POST /cancel-by-code` (hủy vé bằng mã đặt chỗ + email), `POST /lookup`
-- **Staff Check-in (`/api/v1/staff`):** `POST /check-in` (soát vé QR/mã đặt chỗ theo phạm vi rạp, chống giả mạo HMAC & IDOR)
-- **Admin (`/api/v1/admin`):** `GET /context`, `GET /cinemas/:cinemaId`, `GET/POST/PATCH /movies|/rooms|/pricing|/showtimes`, `GET /reports/revenue` (thống kê doanh thu & tỷ lệ lấp đầy)
+- **Bookings (`/api/v1/bookings`):** `POST /hold` (giữ ghế TTL 10 phút), `POST /release`, `POST /` (checkout + tạo Payment Intent Ed25519), `GET /me` (lịch sử đặt vé của khách hàng), `GET /:bookingId`, `POST /:bookingId/pay` (giả lập thanh toán S2S), `POST /:bookingId/cancel` (hủy vé & hoàn tiền), `POST /cancel-by-code` (hủy vé bằng mã đặt chỗ + email), `POST /lookup`
+- **Staff (`/api/v1/staff`):** `GET /showtimes`, `GET /showtimes/:showtimeId/attendees` (danh sách khán giả theo suất trong phạm vi rạp), `POST /check-in` (soát vé QR/mã đặt chỗ theo phạm vi rạp, chống giả mạo HMAC, `FOR UPDATE` & IDOR)
+- **Admin (`/api/v1/admin`):** `GET /context`, `GET /cinemas/:cinemaId`, `GET/POST/PATCH /movies|/rooms|/pricing|/combos|/showtimes`, `PUT /movies/:id/genres`, `POST /genres` (Admin), `GET /bookings`, `GET /users` (Admin), `PATCH /users/:id` (Admin), `GET /reports/revenue` (doanh thu theo ngày/phim/rạp & tỷ lệ lấp đầy)
 - **Webhooks (`/api/v1/webhooks`):** `POST /payment` (HMAC-SHA256 + anti-replay 5 phút + idempotent `eventId`)
 
 Webhook thanh toán thành công xác nhận đơn khi đơn còn `pending` và Core đặt được ghế đang giữ cho đơn đó. Nếu ghế đã nhả, Core lưu lý do và số tiền cần đối soát vào `processed_webhook_events`, rồi trả HTTP `200` với `reconciliationRequired: true`. Gửi lại cùng `eventId` trả kết quả đối soát đã ghi và không gửi vé.
